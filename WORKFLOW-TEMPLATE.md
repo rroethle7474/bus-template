@@ -7,7 +7,7 @@ caught before acceptance. This doc is the umbrella; `HOW-TO-USE.md` covers the
 bus mechanics it plugs into (Phase C step 6 onward).
 
 **This file is versioned by retro** — after every build, run the Retro ritual
-(§7) and fold the learnings into the Changelog (§8) and the relevant phase.
+(§8) and fold the learnings into the Changelog (§9) and the relevant phase.
 Never let a lesson stay only in your head or a dead bus.
 
 ---
@@ -16,6 +16,7 @@ Never let a lesson stay only in your head or a dead bus.
 
 | Phase | Session | Output | Why it exists |
 |---|---|---|---|
+| **−1. Kickoff brief** | you (~10 min, or any quick chat) | one-page `PROJECT-BRIEF.md` | The single seed both generator sessions share — keeps the mock and the architecture describing the SAME product while diverging on the details |
 | **A. Design mock** | Claude Design | hi-fi prototype + handoff README (tokens, interactions, business logic) | The mock is a requirements doc in disguise — it surfaces features you haven't decided on yet |
 | **B. Architecture** | one Claude session | `Architecture.md`: goals/non-goals, principles, stack, contract of record, module layout, agent tracks, roadmap, open decisions | Single-purpose files + a frozen contract are what make parallel agents possible |
 | **C. Planning + Phase 0** | orchestrator session (the same one that later runs the build) | decisions-in-force, `DEV-NOTES.md` ground truth, frozen contract on `main`, fixtures, stub surfaces, filled bus, worktrees | Converts every assumption into a verified fact BEFORE agents can build on a false one |
@@ -28,10 +29,46 @@ full speed inside those walls.
 
 ---
 
-## 1. Phase A — Design mock (Claude Design)
+## 1. Phase −1 — Kickoff brief (the seed)
 
-Generate the mock FIRST, before architecture — it forces product decisions
-while they're still cheap.
+One page, ~10 minutes — write it yourself or talk it out in any quick chat.
+This is deliberately **NOT a spec**: the mock (Phase A) and Architecture.md
+(Phase B) ARE the spec, hardened; a heavyweight upfront spec duplicates their
+work and then drifts out of sync with both. The brief exists so both generator
+sessions start from the same seed.
+
+`PROJECT-BRIEF.md` skeleton:
+
+```
+# <project> — kickoff brief
+Problem / why now:   <2–3 sentences>
+User:                <who, and how they'll actually use it>
+v1 must-haves:       <bullets — the demo that makes you smile>
+Explicitly NOT v1:   <bullets — name them so nothing gets built by accident>
+Constraints:         <local vs hosted · stack standards · data sources · cost limits>
+Existing system?:    <greenfield | repo path + do-not-touch list (see §7)>
+Open questions:      <what you genuinely haven't decided yet>
+```
+
+**The authorship-separation rule (why the brief matters):** feed the SAME
+brief to Phase A and Phase B in separate sessions and let their outputs
+diverge — then the orchestrator, which authored none of it, reconciles them
+in §C1. The mock-vs-architecture conflicts ARE the decision list, and they're
+only findable if no single session wrote everything. (HesOnFire: the heat
+score, custom range, and POS decisions all surfaced exactly this way.)
+
+**Who reads what:**
+- **Phase A** (Claude Design): the brief.
+- **Phase B** (architecture session): the brief + the mock README + only the
+  quality-bar checklist in §3 — not this whole template.
+- **Phase C** (orchestrator): everything — brief, mock, Architecture.md, this
+  entire template, and the bus-template kit. It reviews artifacts it didn't
+  write; that's the point.
+
+## 2. Phase A — Design mock (Claude Design)
+
+Input: the Phase −1 brief. Generate the mock before architecture — it forces
+product decisions while they're still cheap.
 
 Demand in the handoff README (Claude Design produces this if asked):
 - **Design tokens**: exact hex/px/font values — agents recreate faithfully only
@@ -47,9 +84,10 @@ Demand in the handoff README (Claude Design produces this if asked):
 > That's a feature, not a bug — each conflict becomes an explicit up-front
 > decision instead of a mid-build improvisation by an agent.
 
-## 2. Phase B — Architecture session
+## 3. Phase B — Architecture session
 
-One session, one output: `Architecture.md`. Prompt skeleton:
+Input: the brief + the mock README, in a fresh session (not the one that will
+orchestrate). One output: `Architecture.md`. Prompt skeleton:
 
 ```
 I'm building <project> — <one-paragraph purpose>. Local/single-user? Hosting?
@@ -71,9 +109,11 @@ Quality bar — the doc is agent-ready when:
 - [ ] Each roadmap item names the seam it lands in.
 - [ ] Open decisions are listed, not silently resolved.
 
-## 3. Phase C — Planning + Phase 0 (the orchestrator session starts here)
+## 4. Phase C — Planning + Phase 0 (the orchestrator session starts here)
 
 Use the session that will LATER run the build — it accumulates all context.
+It gets everything: the brief, the mock, Architecture.md, this template, and
+the bus-template kit.
 
 ### C1. Reconciliation → decisions-in-force
 Have the orchestrator review Architecture.md and the mock **against each
@@ -129,7 +169,7 @@ relevant to that agent, and the guardrails:
 - **Timebox** — blocked >30 min on a library/env issue → BLOCKED post, stop digging.
 - **One live verification before any DONE** — and say honestly what wasn't verified.
 
-## 4. Phase D — Parallel build
+## 5. Phase D — Parallel build
 
 ### Launch card (copy-paste per terminal)
 Workers, one per worktree, launched DIRECTLY with their loop (first firing
@@ -191,7 +231,7 @@ Land verified work promptly, small waves, at READY milestones:
 - uvicorn: always `--timeout-graceful-shutdown 3`; kill orphans by
   ExecutablePath under the `.venv`.
 
-## 5. Phase E — Close-out checklist
+## 6. Phase E — Close-out checklist
 
 - [ ] Final acceptance run by the orchestrator through the REAL UI (browser
       click-through: every advertised behavior, including the paths only
@@ -206,11 +246,11 @@ Land verified work promptly, small waves, at READY milestones:
       refuses unmerged work), orchestrator loop stopped.
 - [ ] Bus becomes the immutable historical record (its git log + BROADCAST is
       your build timeline — retro fuel).
-- [ ] **Run the retro (§7). Update this file.**
+- [ ] **Run the retro (§8). Update this file.**
 
 ---
 
-## 6. Adapting for EXISTING projects
+## 7. Adapting for EXISTING projects
 
 Same skeleton, different ground truth. The greenfield risk is wrong
 assumptions about *external* reality; the brownfield risk is wrong assumptions
@@ -232,7 +272,7 @@ layer boundaries — divide by "who owns which existing modules," and keep one
 track for the riskiest shared refactor with everyone else scaffolding ahead
 against its frozen interface.
 
-## 7. Iterating on this template — the retro ritual
+## 8. Iterating on this template — the retro ritual
 
 After every build (~15 min, while the bus is fresh):
 
@@ -246,9 +286,9 @@ After every build (~15 min, while the bus is fresh):
    guardrail fired and which was dead weight. Then propose concrete edits to
    bus-template/WORKFLOW-TEMPLATE.md and HOW-TO-USE.md.
    ```
-2. Apply the edits: new gotchas → §4 ledger; new guardrails → §C5 and the
+2. Apply the edits: new gotchas → §5 ledger; new guardrails → §C5 and the
    BOOTSTRAP skeleton; process changes → the phase that owns them.
-3. Append a Changelog entry (§8) — date, project, what changed and why.
+3. Append a Changelog entry (§9) — date, project, what changed and why.
 4. Commit (this folder is a git repo — the template's own history IS the
    record of your process improving).
 
@@ -258,7 +298,14 @@ assertion or ground-truth pull was missing; long QUESTION latency → tighten
 the orchestrator loop or delegate more; agent idle-stalls → packet/loop
 wording needs the never-idle rule reinforced.
 
-## 8. Changelog
+## 9. Changelog
+
+- **v1.1 — 2026-07-05.** Added Phase −1 (kickoff brief): a one-page seed fed
+  identically to both generator sessions, with the **authorship-separation
+  rule** — mock and architecture are authored in separate sessions from the
+  same brief, and the orchestrator (which wrote neither) reconciles them, so
+  their conflicts become the decision list. Added who-reads-what routing per
+  session. Sections renumbered.
 
 - **v1.0 — 2026-07-05, from the HesOnFire build.** Initial template. Key
   learnings baked in: ground-truth pulls before contract freeze (caught
