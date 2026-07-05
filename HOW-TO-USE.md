@@ -1,0 +1,77 @@
+# bus-template — parallel agent build kit
+
+Extracted from the `my-buddy` build (2026-07-04: Phase-0 contract freeze →
+deployed v1 in one day, 6 agent scopes + orchestrator, zero contract drift).
+Copy-rename-fill; don't reinvent.
+
+> **Start with [`WORKFLOW-TEMPLATE.md`](./WORKFLOW-TEMPLATE.md)** — the full
+> project lifecycle (design mock → architecture → planning/ground-truth →
+> parallel build → close-out + retro). This file covers the bus mechanics that
+> lifecycle plugs into. The workflow doc is versioned by post-build retros.
+
+## Layout of this template
+
+```
+bus-template/
+├─ HOW-TO-USE.md      # this file
+├─ bus/               # → copy to  ../<project>-bus/   (sibling of the repo)
+│  ├─ README.md       # protocol quick-reference (generic)
+│  ├─ BROADCAST.md    # empty feed, header rules only
+│  ├─ TASKS.md        # ledger skeleton
+│  ├─ INBOX/ryan/     # QUESTIONs for you land here
+│  ├─ INBOX/_agent_/  # duplicate + rename per agent; contains a BOOTSTRAP template
+│  └─ STATUS/_agent_.md
+└─ repo/              # → files that go INSIDE the new product repo
+   ├─ COORDINATION.md # the full protocol (generic; fill the contract-file list)
+   └─ CLAUDE.md       # agent bootstrap skeleton
+```
+
+## Setup checklist for a new project `<proj>`
+
+1. **Repo + Phase 0 first.** Create `source/<proj>/`, write ARCHITECTURE.md
+   (data model, API contract, decision points), scaffold, and **freeze the
+   cross-language contract on `main`** (schema of record + generated types +
+   stubbed endpoints). Parallelism only works against a frozen contract.
+2. **Drop in the repo files.** Copy `repo/COORDINATION.md` + `repo/CLAUDE.md`
+   into the repo root; replace every `<proj>`/`<...>` placeholder; fill the
+   contract-file list in COORDINATION §6. Commit to `main`.
+3. **Copy the bus.** `bus/` → `source/<proj>-bus/`. Rename `INBOX/_agent_/`
+   (one dir per agent) and `STATUS/_agent_.md` (one file per agent). Keep
+   `INBOX/ryan/`. `git init` inside the bus (throwaway repo, never merged).
+4. **Fill TASKS.md**: decisions-in-force, READY-milestone table, per-phase rows
+   with owners and dependencies. Decide staffing by phase shape:
+   contract-frozen parallel buildout → 3–4 agents; ship-it/hardening →
+   2 agents + orchestrator; sequential-with-human work → 1.
+5. **Write each agent's BOOTSTRAP packet** into its inbox (template provided):
+   identity, worktree, owned paths, its TASKS rows, environment facts, workflow.
+6. **Cut worktrees** from the frozen main:
+   `git worktree add ../worktrees/<agent> -b agent/<agent>` (prefix
+   `<proj>-<agent>` if two projects ever run at once).
+7. **Launch.** One terminal per agent, in its worktree, one line each:
+   *"You are the `<agent>` agent for `<proj>`. Read CLAUDE.md, then drain your
+   inbox at `../../<proj>-bus/INBOX/<agent>/` and follow the bootstrap there."*
+   Orchestrator session in the main repo: `/loop 10m check the bus and summarize`.
+8. **Merge cadence:** land verified work promptly, at your direction, one small
+   wave at a time. Verify every wave: test suite + linter + contract-diff-empty
+   + production build. Push after verify.
+9. **Wrap:** flip TASKS rows as things land; final docs refresh so
+   CLAUDE.md/ARCHITECTURE describe shipped reality; retire worktrees + branches.
+
+## Hard-won rules (bake these in, they all cost real time once)
+
+- **One live verification before any DONE.** "Built + typechecks" is not done.
+- **Land verified work before pausing.** Pausing with unmerged work forces a
+  HANDOFF; pausing with a clean main is free.
+- **QUESTIONs go to `INBOX/ryan/`, never chat-only** — the trail must survive
+  session handoffs. Decisions get recorded as BROADCAST `DECISION` entries.
+- **Stamp real UTC** (`date -u +%Y-%m-%dT%H:%MZ`) — agents drift into
+  future-stamping and the timeline gets confusing.
+- **Cost-profile changes are the human's call** (anything that changes how
+  often/hard you hit a paid API) — QUESTION, don't decide solo.
+- **Auto-firing paid operations**: never on page load / retry loops without a
+  bound; always an explicit user action or a consumed one-shot flag.
+- **Timeouts on every upstream call** (SDK defaults are ~10 min × retries),
+  and fail loud (5xx + retry affordance) instead of persisting empty results.
+- Windows dev: `uvicorn --timeout-graceful-shutdown 3`; avoid bare `uv run`
+  in uv-pip-workflow repos (strips dev extras, spawns unkillable orphans —
+  kill by ExecutablePath under the `.venv`).
