@@ -3,7 +3,11 @@
 The end-to-end lifecycle for building with parallel Claude agents. Proven on
 `HesOnFire` v1 (2026-07-05): contract freeze → shipped-and-accepted in ~90
 minutes of parallel build, **zero contract changes post-freeze**, one defect
-caught before acceptance. This doc is the umbrella; `HOW-TO-USE.md` covers the
+caught before acceptance. Proven again on `MarketTracker` v1 (2026-07-06):
+three tracks, zero contract changes post-freeze, and a mid-build 5-hour
+session-limit interruption absorbed cleanly by the §5 interruption protocol —
+the resumed session ran acceptance → defect fix → close-out in one pass off a
+27-line resume packet. This doc is the umbrella; `HOW-TO-USE.md` covers the
 bus mechanics it plugs into (Phase C step 6 onward).
 
 **This file is versioned by retro** — after every build, run the Retro ritual
@@ -216,30 +220,94 @@ Land verified work promptly, small waves, at READY milestones:
 4. Flip the TASKS row to `done + on main (@sha)`, post DONE with what YOU
    verified.
 
+### Session-limit & interruption protocol (make ANY stop cheap)
+
+A 5-hour rolling session window WILL close mid-build eventually — one
+orchestrator + N workers burn it faster than solo work. MarketTracker hit it
+mid-Phase-D and lost nothing, because interruption safety is two standing
+invariants plus a 10-minute drill, not an emergency:
+
+**Standing invariants (always true, from the first fan-out):**
+- Durable state lives ONLY in branches + the bus. Ledger rows current on
+  every transition, STATUS updated on every claim/finish, working trees
+  clean at every loop-cycle end. Then any session can die at any moment and
+  lose at most one loop-cycle of work.
+- **Announced SHAs are frozen** — after a READY posts, no amends. The next
+  session merges what was announced without re-verifying authorship.
+- **Pre-stage the next wave** as a DECISION the moment its gates are
+  imminent (MarketTracker posted the full R4 merge plan before READY-3
+  landed) — the resume session executes a written plan instead of
+  reconstructing intent.
+
+**The handoff drill (orchestrator calls it when the window nears its limit):**
+1. Post a DECISION activating the protocol; directive to every worker inbox:
+   finish the in-flight row only if minutes from a verified point, else
+   **pause AT a verified point — never rush a READY**.
+2. Each worker: confirm working tree clean, write `HANDOFF` to its own INBOX
+   (durable state + SHAs, files owned/changed, env facts, gotchas, ORDERED
+   resume steps), STATUS → stood down.
+3. Orchestrator writes a **resume packet** to its own INBOX: board state,
+   pre-staged next actions, gotchas (ports, clock skew), open directives.
+   Commit the bus repo as a snapshot.
+4. Next session: read the resume packet → re-read the BROADCAST tail →
+   continue. No other archaeology should be needed.
+
+**Pacing rules that avoid the scramble:** stop at phase boundaries when you
+can; the atomic unit of a merge wave is one merge + its contract-diff gate
+(interrupting BETWEEN merges is safe; mid-merge is not); a merged-but-not-yet-
+accepted main is an explicitly safe resume point — say so in the DONE post.
+Don't start browser acceptance you can't finish; it defers whole.
+
 ### Gotchas ledger (Windows/toolchain — extend every build)
 - **Port hygiene:** multiple agents run dev servers on the same default ports
-  across worktrees. Before trusting any curl, verify WHICH server answered
-  (a version/behavior marker beats faith — HesOnFire caught a stale stub only
-  because its 501 message differed). `netstat -ano` → pid → `Get-CimInstance`
-  for the owning worktree. Never kill another agent's server — use an alt port.
+  across worktrees — and unrelated projects squat ports too (MarketTracker's
+  acceptance found another app's dev server on 8000). Before trusting any
+  curl, verify WHICH server answered: give the app a `GET /api/health` build
+  marker and check it (a marker beats faith — HesOnFire caught a stale stub
+  only because its 501 message differed). Never kill another project's
+  server — use an alt port.
+- **Identify processes by CommandLine, never ExecutablePath:** a uv-venv
+  `python.exe` is a trampoline, so `Win32_Process.ExecutablePath` reports the
+  BASE interpreter (`C:\Python312\...`) — a `-like '*<worktree>\.venv*'`
+  match never hits. Match on CommandLine (module + port) + the health marker.
+- **Bus stamps drift** across sessions (MarketTracker: one agent ran ~3 min
+  fast and two posts raced): trust content + append order, not timestamps,
+  when reconstructing the timeline.
+- Vite binds IPv6 `::1` — curl `localhost`, not `127.0.0.1`.
 - Worktree dirs can't be force-removed while their terminals/processes live —
   deregister with git anytime; delete folders after terminals close.
 - PowerShell: `&& $var =` is a parse error (split statements); heavy quoting →
   write a script file instead of fighting escapes.
 - npm on Windows can eat `-- --flag` args (HesOnFire: `--port` vanished);
   invoke the tool's binary directly from `node_modules\.bin` when flags matter.
-- uvicorn: always `--timeout-graceful-shutdown 3`; kill orphans by
-  ExecutablePath under the `.venv`.
+- uvicorn: always `--timeout-graceful-shutdown 3`.
+- **Browser-automation element refs go stale** on re-render ticks (a 60s
+  clock tick re-creates DOM nodes): a "click succeeded but nothing happened"
+  during acceptance is probably YOUR tooling — confirm with a live DOM click
+  (`document.querySelector(...).click()`) before filing a defect.
 
 ## 6. Phase E — Close-out checklist
 
 - [ ] Final acceptance run by the orchestrator through the REAL UI (browser
       click-through: every advertised behavior, including the paths only
       possible post-integration — e.g. the refresh SUCCESS path).
+- [ ] **Adversarial failure-mode probes, end-to-end.** For each failure shape
+      the CONTRACT defines (not just transport errors), simulate it at the
+      seam and drive it through the UI: boot the app with the upstream
+      monkeypatched to raise (a wrapper script that patches before importing
+      the app touches no frozen files), plus an HTTP-5xx mode, plus the
+      empty-first-run state. MarketTracker's only acceptance defect (R5: a
+      200-with-failed-sections response silently swallowed by the UI)
+      survived 57 green tests because the contract's PRIMARY failure shape
+      had only ever been exercised at the API layer — happy path + transport
+      errors through the UI is not enough.
 - [ ] Defects found at acceptance become gating rows (fix → merge → re-verify),
       not notes.
 - [ ] Docs = shipped reality: CLAUDE.md Status (what shipped, how to run it,
       where the backlog lives), Architecture deltas, DEV-NOTES corrections.
+      Phase-history sections (build order, open decisions) don't need
+      rewriting — stamp them "shipped/resolved" with a pointer to the bus;
+      cheaper, and the process record stays legible.
 - [ ] Stand-down FYI on BROADCAST → workers ACK, stop their own loops, STATUS
       → offline (they do this well when told explicitly).
 - [ ] Retire: worktrees removed, `agent/*` branches deleted (`-d` only — it
@@ -299,6 +367,24 @@ the orchestrator loop or delegate more; agent idle-stalls → packet/loop
 wording needs the never-idle rule reinforced.
 
 ## 9. Changelog
+
+- **v1.2 — 2026-07-06, from the MarketTracker build.** Added the §5
+  **session-limit & interruption protocol** (standing invariants + handoff
+  drill + pacing rules) — a 5h window closed mid-Phase-D and the improvised
+  version worked so well it's now standing procedure: workers HANDOFF to
+  their inboxes, orchestrator writes a resume packet, bus committed as
+  snapshot; the resumed session closed everything (acceptance → R5 fix → F1)
+  in one pass. Added **adversarial failure-mode probes** to Phase E — the
+  build's only defect (R5) escaped 57 green tests because the contract's
+  primary failure shape was never driven through the UI. Gotchas ledger:
+  uv-venv trampoline (identify processes by CommandLine + health marker,
+  never ExecutablePath — the old tip was wrong), port squatting by unrelated
+  projects, bus stamp drift (trust content order), Vite `::1`, stale
+  browser-automation element refs. Docs close-out: stamp phase-history
+  sections "shipped" instead of rewriting. Metrics: 0 contract changes
+  post-freeze (2nd build running); 3 merge waves, contract gate empty after
+  each; 1 defect, caught AT acceptance by design ("defects become gating
+  rows"); READY→resume-packet handoff cost ≈ 10 min, resume cost ≈ one read.
 
 - **v1.1 — 2026-07-05.** Added Phase −1 (kickoff brief): a one-page seed fed
   identically to both generator sessions, with the **authorship-separation

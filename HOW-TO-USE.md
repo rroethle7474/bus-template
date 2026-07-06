@@ -73,5 +73,10 @@ bus-template/
 - **Timeouts on every upstream call** (SDK defaults are ~10 min × retries),
   and fail loud (5xx + retry affordance) instead of persisting empty results.
 - Windows dev: `uvicorn --timeout-graceful-shutdown 3`; avoid bare `uv run`
-  in uv-pip-workflow repos (strips dev extras, spawns unkillable orphans —
-  kill by ExecutablePath under the `.venv`).
+  in uv-pip-workflow repos (strips dev extras, spawns unkillable orphans).
+  Kill orphans by **CommandLine match (module + port), never ExecutablePath**
+  — uv-venv `python.exe` is a trampoline, so `Win32_Process.ExecutablePath`
+  reports the base interpreter, not the `.venv` path (MarketTracker R4).
+- **Session limits are a when, not an if** — run the interruption protocol in
+  WORKFLOW-TEMPLATE §5 (standing invariants + HANDOFF drill + resume packet);
+  never rush a READY to beat the clock.
