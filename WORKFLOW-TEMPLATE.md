@@ -31,6 +31,9 @@ Never let a lesson stay only in your head or a dead bus.
 everything verifiable up front, freeze the contract, then let agents run at
 full speed inside those walls.
 
+(After v1 ships, changes flow through the §7.5 maintenance tiers — the full
+machinery re-erects only when a change's blast radius demands it.)
+
 ---
 
 ## 1. Phase −1 — Kickoff brief (the seed)
@@ -340,6 +343,68 @@ layer boundaries — divide by "who owns which existing modules," and keep one
 track for the riskiest shared refactor with everyone else scaffolding ahead
 against its frozen interface.
 
+## 7.5 Maintenance mode — change tiers (after v1 ships)
+
+§7 covers *big* changes to existing systems. Most post-ship work is smaller —
+bug fixes, tweaks, one-territory features — and re-erecting the full machinery
+for those is waste. The key: **the bus and worktrees are scaffolding; the
+ARTIFACTS are the permanent infrastructure** (frozen contract, decisions-in-
+force, one-job-per-file ownership map, DEV-NOTES pins, drift gates).
+Maintenance = matching how much scaffolding you re-erect to the change's
+blast radius. Proven the day MarketTracker shipped: its only defect (R5) was
+fixed same-day by one session with zero bus/worktree ceremony — safe BECAUSE
+the artifacts held (the gates, the module map, and docs-follow-code did the
+coordinating that agents otherwise would).
+
+| Tier | Change shape | Machinery |
+|---|---|---|
+| **0 — direct fix** | bug / small feature inside ONE track's territory; frozen-contract list untouched | One session or one focused agent. Read CLAUDE.md → DECISIONS → the module; state a ≤5-line plan; change; run the drift gates; ONE live verification; update any doc the change contradicts in the same commit |
+| **1 — plan first** | scope uncertain | A minutes-long planning pass answering ONE question: does it touch the frozen list or cross ownership boundaries? No → collapse to tier 0 (optionally hand to the territory's agent). Yes → tier 2 |
+| **2 — full §7 workflow** | contract deltas, multi-track feature, ≥2 agents in flight | Golden masters, contract-delta freeze, bus, worktrees, orchestrator loop |
+
+**The escalation test is mechanical** — you already maintain the artifact
+that encodes it: *does this change a file on the frozen-contract list, or
+need two owners in the same file?*
+
+Every tier keeps: plan-first (even solo), the drift gates, one live
+verification before done, docs-follow-code in the same commit. Only tier 2
+re-erects: **worktrees** (they exist for CONCURRENT mutation — one specialist
+on the main checkout needs none) and the **orchestrator loop** (orchestration
+serializes contract changes and arbitrates between concurrent workers; with
+one worker there's nothing to arbitrate — its maintenance-mode value is
+independent verification, which is how MarketTracker's R4 click-through
+caught what 57 green tests missed).
+
+**Persistent focused agents — the packet → agent-definition path.** BOOTSTRAP
+packets are proto-agent-definitions: identity, owned paths, guardrails,
+pinned-fact pointers. Promote a track's packet into a durable
+`.claude/agents/<track>.md` the FIRST time a maintenance task lands in its
+territory — grow the stable lazily, never build all tracks speculatively:
+
+```
+---
+name: <proj>-ui
+description: Owns frontend/src/** for <proj>. Use for changes inside that territory.
+---
+You are the ui maintenance agent for <proj>.
+Bootstrap: read CLAUDE.md, DECISIONS.md, ARCHITECTURE §7 (your ownership), DEV-NOTES.
+Guardrails (invariant): plan-first (≤5 lines, before any code); one live
+verification before done; frozen-contract files are READ-ONLY for you —
+propose a CONTRACT-CHANGE instead of editing; 30-min timebox then surface;
+update the doc a change contradicts in the same commit.
+```
+
+The bright line for making agents self-sufficient: **craft in the agent,
+truth in the repo.** Agent memory and skills hold how-I-work knowledge (env
+quirks, verification recipes, tool patterns); project facts stay in
+versioned, reviewed files. An agent that learns a project fact pins it into
+DEV-NOTES in the same commit — never hoards it in private memory, where two
+agents' memories can silently disagree and no commit review catches the
+drift. And procedures want to be SKILLS or committed scripts, not memories:
+MarketTracker's outage-simulation harness was rebuilt from scratch twice in
+one day — the second time you write a harness, commit it (`scripts/` + a
+project verify skill wrapping it).
+
 ## 8. Iterating on this template — the retro ritual
 
 After every build (~15 min, while the bus is fresh):
@@ -367,6 +432,23 @@ the orchestrator loop or delegate more; agent idle-stalls → packet/loop
 wording needs the never-idle rule reinforced.
 
 ## 9. Changelog
+
+- **v1.3 — 2026-07-06, MarketTracker post-ship discussion.** Added §7.5
+  **maintenance mode**: a three-tier model (direct fix / plan-first / full
+  §7) keyed to a mechanical escalation test — *does the change touch the
+  frozen-contract list or need two owners in one file?* Core framing: bus +
+  worktrees are scaffolding, the artifacts (contract, decisions, ownership
+  map, pins, gates) are the permanent infrastructure; worktrees and the
+  orchestrator loop return only at tier 2 (worktrees = concurrent mutation;
+  orchestration = arbitration + independent verification). Added the
+  BOOTSTRAP-packet → durable `.claude/agents/` definition path (grow the
+  stable lazily) and the self-sufficiency bright line: **craft in the agent,
+  truth in the repo** — project facts pin into DEV-NOTES in-commit, never
+  into private agent memory; procedures become skills/committed scripts
+  (MarketTracker's outage harness was rebuilt twice in one day — commit a
+  harness the second time you write it). Evidence: the R5 fix ran as a
+  tier-0 change same-day with zero ceremony, safely, because the artifacts
+  held.
 
 - **v1.2 — 2026-07-06, from the MarketTracker build.** Added the §5
   **session-limit & interruption protocol** (standing invariants + handoff
