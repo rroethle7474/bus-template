@@ -288,6 +288,23 @@ Don't start browser acceptance you can't finish; it defers whole.
   clock tick re-creates DOM nodes): a "click succeeded but nothing happened"
   during acceptance is probably YOUR tooling — confirm with a live DOM click
   (`document.querySelector(...).click()`) before filing a defect.
+- **A screenshot fired immediately after a tab-switch/nav intermittently times
+  out the CDP capture** (renderer busy) — a bare retry succeeds;
+  `get_page_text` is a robust fallback for text assertions (unusual-whales E1).
+- **PowerShell `-like '*<path>*'` process filters can match the pwsh running
+  them** — the command's own CommandLine contains the path string, so a
+  `Stop-Process` on the "locker" kills your own session. Filter on `.Path`
+  (executable under the dir) and/or exclude `pwsh`/`powershell` (unusual-whales
+  E3, hunting a worktree lock).
+- **`git worktree remove --force` still fails on a stale `.venv`/`node_modules`
+  file handle even after the agent terminal closed** (Windows holds the handle
+  a while); git deregisters the worktree from its metadata ANYWAY (`worktree
+  list` drops it, `branch -d` succeeds), leaving an orphaned dir for a later
+  manual/reboot sweep. Don't block stand-down on the dir delete.
+- **STATUS lag ≠ stall.** Agents commit real work while leaving STATUS/BROADCAST
+  stale 20–35 min; the git commit log + file mtimes in their worktree are the
+  true heartbeat. Check the filesystem before flagging a "dead" terminal
+  (unusual-whales: nearly cried wolf on two healthy agents).
 
 ## 6. Phase E — Close-out checklist
 
@@ -304,6 +321,18 @@ Don't start browser acceptance you can't finish; it defers whole.
       survived 57 green tests because the contract's PRIMARY failure shape
       had only ever been exercised at the API layer — happy path + transport
       errors through the UI is not enough.
+- [ ] **Concurrency probe.** Fire N (~40) concurrent requests at a couple of
+      endpoints during acceptance. Happy-path AND adversarial probes are usually
+      SEQUENTIAL and miss thread-safety bugs — unusual-whales' SQLite
+      cross-thread 500 (`check_same_thread`) passed 56/56 pytest + all
+      sequential browser checks and only surfaced under concurrent page-load.
+      A green single-threaded suite is not enough; add a deterministic
+      cross-thread unit test once found.
+- [ ] **Verify data-derived glances against a FRESH backfill, not a hand-seeded
+      archive.** unusual-whales' D16 glance read an endpoint the backfill's
+      dataset list omitted → empty out-of-box; hand-seeding it via refresh
+      during acceptance HID the gap. Run the one-shot backfill on a clean
+      archive, then confirm every tab/glance lights up.
 - [ ] Defects found at acceptance become gating rows (fix → merge → re-verify),
       not notes.
 - [ ] Docs = shipped reality: CLAUDE.md Status (what shipped, how to run it,
@@ -432,6 +461,26 @@ the orchestrator loop or delegate more; agent idle-stalls → packet/loop
 wording needs the never-idle rule reinforced.
 
 ## 9. Changelog
+
+- **v1.4 — 2026-07-07, from the unusual-whales build.** 3rd build with **0
+  contract changes post-freeze** — freeze-first is now proven, not hopeful. 8
+  parallel tracks, 9 merge waves (contract gate EMPTY after each), full build +
+  90-day backfill + acceptance in **196/30,000 requests**. Two process
+  additions to Phase E: a **concurrency probe** (fire ~40 concurrent GETs) and
+  **verify data-derived glances against a FRESH backfill** — the build's only
+  *systemic* defect (a SQLite `check_same_thread` cross-thread 500) passed 56/56
+  pytest + all sequential browser checks and surfaced ONLY under concurrent
+  page-load; and a D16 glance read an endpoint the backfill's dataset list
+  omitted (hand-seeding via refresh at acceptance hid it). Gotchas ledger:
+  screenshot-after-tab-switch CDP timeout (retry / `get_page_text`), the
+  PowerShell `-like '*<path>*'` self-match footgun (a locker hunt killed its own
+  pwsh), `git worktree remove --force` failing on a stale `.venv` handle while
+  git deregisters anyway (orphaned dir → manual sweep), and **STATUS lag ≠
+  stall** (git commits are the true heartbeat — nearly flagged two healthy
+  agents dead). Process win confirmed: **full spend-delegation** (bounded by
+  archive-first + ≤1 req/s + runaway backstop + a DECISION per authorization)
+  removed the human bottleneck with zero incidents. Agents woke at close-out to
+  fix their OWN acceptance findings with tests — the ownership map held.
 
 - **v1.3 — 2026-07-06, MarketTracker post-ship discussion.** Added §7.5
   **maintenance mode**: a three-tier model (direct fix / plan-first / full
