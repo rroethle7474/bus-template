@@ -1,13 +1,22 @@
 # <proj> — agent bootstrap (Claude Code)
 
-**Before you do anything, read both source-of-truth docs in full:**
+**Before you do anything, read — in this order, and no more than this:**
 
-1. [`ARCHITECTURE.md`](./ARCHITECTURE.md) — what we're building, the tech
-   stack, the data model, the **contract of record**, and the **API contract**.
-   If code and this doc disagree, update the doc in the same commit.
-2. [`COORDINATION.md`](./COORDINATION.md) — how the parallel build agents talk
-   and stay out of each other's way (the message bus, worktree ownership, and
-   the rules for changing contract files).
+1. This file (the frozen-contract list below is mandatory knowledge).
+2. Your `BOOTSTRAP` (or `HANDOFF`) packet in the bus — its **Read scope**
+   section names the exact `ARCHITECTURE.md` sections and pinned
+   `DEV-NOTES.md` facts your rows need.
+3. [`COORDINATION.md`](./COORDINATION.md) §3–§6 — bus protocol, the rules,
+   the contract-file list.
+4. [`ARCHITECTURE.md`](./ARCHITECTURE.md) — **only the sections your Read
+   scope names** (your owned paths, the contract of record, the data/API
+   surfaces you touch, decisions and non-goals in force). If code and this
+   doc disagree, update the doc in the same commit.
+
+Read `ARCHITECTURE.md` **in full** only when: your task crosses ownership
+boundaries, touches a contract file, you are doing a review, or your packet
+has no Read scope. When genuinely unsure, read more — a wrong guess on the
+contract costs far more than the tokens a skipped section saves.
 
 These are authoritative. Follow them exactly. **Do not reshape the contract** —
 if something looks wrong, missing, or ambiguous, escalate a `QUESTION` to Ryan

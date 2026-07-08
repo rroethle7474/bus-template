@@ -43,10 +43,12 @@ Two channels split by stakes, a status board, and a task ledger:
 <proj>-bus/
 ├─ README.md             # protocol quick-reference (points back here)
 ├─ BROADCAST.md          # append-only — low-stakes: FYI / READY / DONE / DECISION
+├─ RUNBOOK.md            # orchestrator build packet — board state + ordered resume steps
 ├─ INBOX/<recipient>/    # directed, must-be-seen — ONE FILE PER MESSAGE
 │   └─ ryan/             # QUESTIONs for Ryan
 ├─ TASKS.md              # the work ledger — claim before you build
-└─ STATUS/<agent>.md     # heartbeat — each agent writes ONLY its own file
+├─ STATUS/<agent>.md     # heartbeat — each agent writes ONLY its own file
+└─ tools/bus-status.ps1  # one-shot board digest — run at cycle start instead of re-reading files
 ```
 
 - **INBOX** (`<UTC-ts>-<from>-<TYPE>.md`): everything that MUST be seen —
@@ -90,12 +92,17 @@ branch:       agent/<agent> @ <short-sha>
 working_on:   <TASKS row>
 blocked_on:   —
 ready:        <what others can integrate against now>
+last_seen_broadcast: <UTC-ts of the last BROADCAST heading you processed>
 ```
 
 ## 5. The rules
 
-1. **Read before you write** — drain INBOX, read new BROADCAST, check TASKS at
-   the start of every cycle; re-read before touching any contract file.
+1. **Read before you write** — drain INBOX, read BROADCAST **from your
+   `last_seen_broadcast` cursor onward** (advance the cursor in your STATUS
+   after processing), check TASKS at the start of every cycle; re-read before
+   touching any contract file. `tools/bus-status.ps1 -Agent <you>` prints all
+   of this in one shot. Full BROADCAST re-reads are for uncertain resumes
+   only (last 20–50 entries, not the whole file).
 2. **Contract changes are serialized.** `CONTRACT-CHANGE` into every other
    agent's inbox → wait for `ACK`s (silence → `QUESTION` to Ryan; never merge
    on silence) → land small with regenerated artifacts → `DONE` with the SHA →
@@ -138,10 +145,14 @@ it in ARCHITECTURE's API section in the same commit.
 
 ## 8. Ryan's view
 
+- **`tools/bus-status.ps1`** (no `-Agent`) — the whole board in one command:
+  pending inboxes, broadcast tail, open rows, stale statuses.
 - **`STATUS/`** — the live board (stale `last_updated` = offline).
 - **`INBOX/ryan/`** — decisions waiting on you; files sitting in any agent's
   inbox = unactioned musts.
 - **`BROADCAST.md`** — skim `READY`/`DONE`/`DECISION` for progress.
+- **`RUNBOOK.md`** — the standing resume packet (C6); refreshed at handoffs
+  and wave boundaries.
 - Orchestrator session in the main repo runs
   `/loop 10m check the bus and summarize`, answers QUESTIONs (ANSWER to the
   asker's inbox + DECISION to BROADCAST), and runs merge waves on your word.

@@ -120,7 +120,9 @@ Quality bar — the doc is agent-ready when:
 
 Use the session that will LATER run the build — it accumulates all context.
 It gets everything: the brief, the mock, Architecture.md, this template, and
-the bus-template kit.
+the bus-template kit. (If planning runs heavy, Phase D may instead start as a
+FRESH orchestrator session bootstrapped from the C6 runbook — continuity
+lives in the artifacts, not the session.)
 
 ### C1. Reconciliation → decisions-in-force
 Have the orchestrator review Architecture.md and the mock **against each
@@ -175,6 +177,19 @@ relevant to that agent, and the guardrails:
   without waiting; orchestrator redirects within minutes if it's off.
 - **Timebox** — blocked >30 min on a library/env issue → BLOCKED post, stop digging.
 - **One live verification before any DONE** — and say honestly what wasn't verified.
+- **Read scope** (fill it per agent, v1.6) — the packet names the exact
+  ARCHITECTURE.md sections and pinned DEV-NOTES facts that agent's rows need,
+  plus a do-not-load list. Workers read to the scope, not the whole doc;
+  full reads are reserved for reviews / contract work / cross-ownership tasks.
+
+### C6. Write the runbook (last act of Phase C)
+Fill `<proj>-bus/RUNBOOK.md` (skeleton ships with the bus): board state,
+decision deltas, the pre-staged wave plan, environment facts, ordered resume
+steps. ~10 minutes of assembling pointers, not new prose. It is the STANDING
+resume packet: the session-limit drill refreshes it rather than authoring one
+from scratch, and when the planning session is too heavy to carry into the
+build, a fresh Phase-D orchestrator starts from RUNBOOK.md + the BROADCAST
+tail — nothing else.
 
 ## 5. Phase D — Parallel build
 
@@ -185,22 +200,29 @@ drains the inbox and finds the BOOTSTRAP):
 ```
 cd <worktrees>\<proj>-<agent>
 claude --model opus
-/loop 10m You are the <agent> agent for <proj>. Drain ../../<proj>-bus/INBOX/<agent>/
-(your BOOTSTRAP packet is there — follow it fully on first cycle), read new
-BROADCAST.md entries, check TASKS.md. Continue your in-progress row; if an ANSWER
+/loop 10m You are the <agent> agent for <proj>. Start each cycle with
+pwsh ../../<proj>-bus/tools/bus-status.ps1 -Agent <agent> (one digest: pending
+inbox, BROADCAST since your cursor, open rows, stale statuses). Drain your inbox
+(your BOOTSTRAP packet is there — follow it fully on first cycle, INCLUDING its
+Read scope), process the new BROADCAST entries and advance last_seen_broadcast
+in your STATUS, check TASKS.md. Continue your in-progress row; if an ANSWER
 or READY unblocks you, resume immediately. The bus is your only channel — never
 wait for direct chat input. If nothing is new and your rows are done or your
 question is posted, update STATUS and end the cycle.
 ```
 
-Orchestrator (the Phase-C session, strongest model — context is already loaded):
+Orchestrator (the Phase-C session, strongest model — context is already loaded;
+or a FRESH session opened with: *"Read ../<proj>-bus/RUNBOOK.md and the
+BROADCAST tail, then run the loop below"* — C6 makes that a full bootstrap):
 
 ```
-/loop 5m You are <you>(orchestrator) for <proj>. Drain ../<proj>-bus/INBOX/<you>/,
-read new BROADCAST.md entries, scan STATUS/ for staleness and TASKS.md for state.
-Answer QUESTIONs decisively within the decisions-in-force (ANSWER to the asker's
-inbox + DECISION to BROADCAST), review plan-first FYIs on critical-path rows,
-unblock BLOCKED agents, and direct merge waves when READY milestones land. Log
+/loop 5m You are <you>(orchestrator) for <proj>. Start each cycle with
+pwsh ../<proj>-bus/tools/bus-status.ps1 (the whole board in one digest). Drain
+../<proj>-bus/INBOX/<you>/, process new BROADCAST entries (advance your cursor),
+scan for stale STATUS and TASKS state. Answer QUESTIONs decisively within the
+decisions-in-force (ANSWER to the asker's inbox + DECISION to BROADCAST), review
+plan-first FYIs on critical-path rows, unblock BLOCKED agents, and direct merge
+waves when READY milestones land; refresh RUNBOOK.md at wave boundaries. Log
 every call as a DECISION entry; only true scope expansions or cost-profile
 increases queue for <you>.
 ```
@@ -249,10 +271,10 @@ invariants plus a 10-minute drill, not an emergency:
 2. Each worker: confirm working tree clean, write `HANDOFF` to its own INBOX
    (durable state + SHAs, files owned/changed, env facts, gotchas, ORDERED
    resume steps), STATUS → stood down.
-3. Orchestrator writes a **resume packet** to its own INBOX: board state,
-   pre-staged next actions, gotchas (ports, clock skew), open directives.
-   Commit the bus repo as a snapshot.
-4. Next session: read the resume packet → re-read the BROADCAST tail →
+3. Orchestrator **refreshes `RUNBOOK.md`** (the standing resume packet from
+   C6): board state, pre-staged next actions, gotchas (ports, clock skew),
+   open directives. Commit the bus repo as a snapshot.
+4. Next session: read RUNBOOK.md → re-read the BROADCAST tail →
    continue. No other archaeology should be needed.
 
 **Pacing rules that avoid the scramble:** stop at phase boundaries when you
@@ -461,6 +483,30 @@ the orchestrator loop or delegate more; agent idle-stalls → packet/loop
 wording needs the never-idle rule reinforced.
 
 ## 9. Changelog
+
+- **v1.6 — 2026-07-08, context-efficiency pass (PotentialChanges.md review,
+  measured against the unusual-whales build).** Baseline that motivated it:
+  a 65KB ARCHITECTURE.md × the "read both docs in full" mandate ≈ ~19k tokens
+  of fixed cost per session start per agent (≈200–300k across a build's
+  restarts), and a 42KB BROADCAST.md with no read cursor. Changes:
+  (1) **repo CLAUDE.md routes targeted reads** — packet Read scope →
+  COORDINATION §3–6 → only the named ARCHITECTURE sections; full reads
+  reserved for reviews, contract-touching, or cross-ownership work (proof
+  point: unusual-whales' post-build CONTRACT-CHANGE shipped off §5.2–5.4
+  alone, zero drift). (2) **BOOTSTRAP packets carry a Read scope** (required
+  + do-not-load) — the orchestrator tailors each worker's context budget at
+  C5. (3) **STATUS gains `last_seen_broadcast`** — agents read BROADCAST from
+  the cursor and advance it each cycle; full re-reads only on uncertain
+  resume. (4) **`bus/tools/bus-status.ps1`** — one-shot board digest (pending
+  inboxes, broadcast-since-cursor, open TASKS rows, stale statuses, runbook
+  pointer) replacing the per-cycle multi-file re-read with deterministic,
+  token-free output; launch cards now open every cycle with it.
+  (5) **C6 + RUNBOOK.md**: Phase C ends by writing the runbook (skeleton
+  ships in bus/) — the STANDING resume packet; the session-limit drill
+  refreshes it instead of authoring one, and Phase D may start as a fresh
+  session from it when planning ran heavy. Deferred (PotentialChanges #4):
+  splitting this file into active/GOTCHAS/RETROS — orchestrator-only,
+  once-per-build cost; revisit when it outgrows one read.
 
 - **v1.5 — 2026-07-08, from the HesOnFire wave-2 (predictions module) build.**
   4th consecutive build with **0 contract changes post-freeze**. 2 workers +

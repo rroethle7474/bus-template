@@ -17,10 +17,12 @@ bus-template/
 ├─ bus/               # → copy to  ../<project>-bus/   (sibling of the repo)
 │  ├─ README.md       # protocol quick-reference (generic)
 │  ├─ BROADCAST.md    # empty feed, header rules only
+│  ├─ RUNBOOK.md      # orchestrator build-packet skeleton (filled at C6)
 │  ├─ TASKS.md        # ledger skeleton
 │  ├─ INBOX/ryan/     # QUESTIONs for you land here
 │  ├─ INBOX/_agent_/  # duplicate + rename per agent; contains a BOOTSTRAP template
-│  └─ STATUS/_agent_.md
+│  ├─ STATUS/_agent_.md
+│  └─ tools/bus-status.ps1  # one-shot board digest (agents run it every cycle)
 └─ repo/              # → files that go INSIDE the new product repo
    ├─ COORDINATION.md # the full protocol (generic; fill the contract-file list)
    └─ CLAUDE.md       # agent bootstrap skeleton
@@ -43,7 +45,14 @@ bus-template/
    contract-frozen parallel buildout → 3–4 agents; ship-it/hardening →
    2 agents + orchestrator; sequential-with-human work → 1.
 5. **Write each agent's BOOTSTRAP packet** into its inbox (template provided):
-   identity, worktree, owned paths, its TASKS rows, environment facts, workflow.
+   identity, worktree, owned paths, its TASKS rows, environment facts, workflow,
+   and the **Read scope** (the exact ARCHITECTURE sections + pinned DEV-NOTES
+   facts those rows need, plus the do-not-load list) — this is each worker's
+   context budget; tailor it per agent.
+5b. **Write the runbook** (`RUNBOOK.md`, skeleton provided) as Phase C's last
+   act — board state, pre-staged wave plan, ordered resume steps. It's the
+   standing resume packet for handoffs AND the bootstrap for a fresh
+   orchestrator session.
 6. **Cut worktrees** from the frozen main:
    `git worktree add ../worktrees/<agent> -b agent/<agent>` (prefix
    `<proj>-<agent>` if two projects ever run at once).
@@ -78,5 +87,10 @@ bus-template/
   — uv-venv `python.exe` is a trampoline, so `Win32_Process.ExecutablePath`
   reports the base interpreter, not the `.venv` path (MarketTracker R4).
 - **Session limits are a when, not an if** — run the interruption protocol in
-  WORKFLOW-TEMPLATE §5 (standing invariants + HANDOFF drill + resume packet);
+  WORKFLOW-TEMPLATE §5 (standing invariants + HANDOFF drill + RUNBOOK refresh);
   never rush a READY to beat the clock.
+- **Context is a budget** (v1.6): packets carry a per-agent Read scope;
+  BROADCAST is read from the STATUS `last_seen_broadcast` cursor;
+  `tools/bus-status.ps1` opens every cycle. Full-doc reads are for reviews
+  and contract work — not the default. A 65KB architecture doc read in full
+  by every session start cost ~200–300k tokens across one real build.
