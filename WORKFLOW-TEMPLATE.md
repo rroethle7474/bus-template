@@ -462,6 +462,37 @@ wording needs the never-idle rule reinforced.
 
 ## 9. Changelog
 
+- **v1.5 — 2026-07-08, from the HesOnFire wave-2 (predictions module) build.**
+  4th consecutive build with **0 contract changes post-freeze**. 2 workers +
+  orchestrator, ~2h20m freeze→wave-2-merged, ~2h40m to owner acceptance;
+  acceptance findings (D26–D30) landed same-session as four gating rows, two
+  more merge waves, all gates empty. **Defect-stage audit:** the only code
+  defect that reached main (§5 schedule-swallow → silent snapshot wipe) was
+  caught by the WORKER's proactive pre-acceptance self-review — add
+  "fail-loud vs degrade: classify every upstream call" to the smoke checklist;
+  the board-pollution defect traced to an UNPINNED NUMBER ("min-PA" in prose,
+  worker picked 20, standard was 50) — **new rule: any threshold named in a
+  spec/row carries its literal value**; the evening-refresh leakage class
+  (windows derived from UTC-"today" ingest same-day finals) surfaced only at
+  owner acceptance — **new rule: any date-window derived from "today" gets a
+  UTC-vs-local + partial-day review at design time**. **Process lessons:**
+  (1) questions embedded in FYI tails go unseen — a decision-needing question
+  is ALWAYS its own INBOX file to the decider (one sat "unanswered" a cycle);
+  (2) destructive verification probes (kill server, empty a DB) are announced
+  on the bus BEFORE running — two operators probing one port produced a
+  benign-but-costly ghost hunt; (3) wave-opener verifies packet delivery
+  (`ls` every inbox) before posting the open — a lost BOOTSTRAP packet raced
+  a duplicate; (4) **statistical targets need a null model**: an orchestrator
+  calibration target set from RAW empirical spread was unreachable without
+  abandoning mandatory shrinkage (raw spread = talent + sampling noise) — the
+  worker's sweep-backed QUESTION beat the pinned target, and the amendment
+  (compare vs regression-adjusted actuals) is the durable form; (5) empirical
+  yardsticks turn "tune by eye" into merge gates (actual-vs-model per-game
+  distribution as the K-tuning harness). Gotchas: relative sqlite path +
+  wrong-cwd boot = decoy empty DB (pin absolute or always boot from the
+  canonical dir); STATUS lag ≠ stall reconfirmed — worker loops STOPPING
+  (operator-side) is the real stall mode, git commits remain the heartbeat.
+
 - **v1.4 — 2026-07-07, from the unusual-whales build.** 3rd build with **0
   contract changes post-freeze** — freeze-first is now proven, not hopeful. 8
   parallel tracks, 9 merge waves (contract gate EMPTY after each), full build +
