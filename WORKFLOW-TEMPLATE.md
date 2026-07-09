@@ -244,6 +244,16 @@ Land verified work promptly, small waves, at READY milestones:
    author's couldn't.
 4. Flip the TASKS row to `done + on main (@sha)`, post DONE with what YOU
    verified.
+5. **Tip moved past the announced SHA?** `git patch-id` both commits: identical
+   → merge the ANNOUNCED SHA anyway (no content loss; the worker's next rebase
+   absorbs the duplicate) and note the drift in the DONE; different → require a
+   re-announce. Workers: re-announce whenever you re-rebase after a READY
+   (recipe-maker wave 5).
+6. **Lost READY post fallback:** if a worker's TASKS row names an exact SHA +
+   verification summary but the READY never appeared on BROADCAST (append
+   races happen — see gotchas), the row edit is an acceptable
+   announcement-of-record: verify tip == named SHA, run the gates, merge, and
+   log the ruling in your DONE (recipe-maker wave 4).
 
 ### Session-limit & interruption protocol (make ANY stop cheap)
 
@@ -327,6 +337,22 @@ Don't start browser acceptance you can't finish; it defers whole.
   stale 20–35 min; the git commit log + file mtimes in their worktree are the
   true heartbeat. Check the filesystem before flagging a "dead" terminal
   (unusual-whales: nearly cried wolf on two healthy agents).
+- **BROADCAST append races are real — three bites in one build** (recipe-maker):
+  posts landing between another session's digest-fetch and its own append made
+  entries "invisible", producing wrong "that post doesn't exist" claims and one
+  lost-looking READY. Two rules: after appending, re-read the tail to confirm it
+  stuck; before ASSERTING an entry is absent, re-read the tail fresh — a
+  cycle-start digest is already stale.
+- **Host sleep stalls every /loop at once** (recipe-maker: ~90-min gap). On
+  resume: all STATUS stale-flags fire together (that's the sleep, not death);
+  your own drafted-but-unposted claims are stale — re-digest before acting;
+  stamp entries with real `date -u` AT post time, not the time you drafted them.
+  Worker sessions may not survive the sleep (Codex track died; Claude tracks
+  resumed) — check worktree commits before relaunching anything.
+- **Windows curl.exe needs Windows-style paths in `-F` multipart args** even
+  when invoked from Git Bash (`/c/...` → curl error 26); and uvicorn binds
+  `127.0.0.1` — probe that, not `localhost` (which can resolve `::1` first),
+  the mirror image of the Vite-binds-`::1` gotcha.
 
 ## 6. Phase E — Close-out checklist
 
@@ -483,6 +509,31 @@ the orchestrator loop or delegate more; agent idle-stalls → packet/loop
 wording needs the never-idle rule reinforced.
 
 ## 9. Changelog
+
+- **v1.7 — 2026-07-09, from the recipe-maker build.** 5th consecutive build
+  with **0 contract changes post-freeze**; first with **0 gating defects at
+  acceptance** (E3 full matrix clean; one non-gating UX note). 4 tracks
+  (3 Claude + 1 Codex), 6 merge waves, gates empty ×6; ~3h wall freeze→
+  accepted, ≈1.5h active (a ~90-min HOST-SLEEP gap stalled every loop
+  simultaneously — new gotcha + resume rules in the §5 ledger). Zero worker
+  QUESTIONs (decisions-in-force held); the build's one latent P0 defect
+  (sync `get_db` unusable from async routes) was caught by the OWNING worker
+  during implementation, worked around in-territory, escalated as a directed
+  FYI, and centrally fixed on orchestrator direction — the ownership +
+  touch-note pipeline working as designed. v1.6's context-efficiency kit
+  (Read scope, cursor, bus-status.ps1, RUNBOOK) ran its first full build:
+  worker plan-FYIs stayed spec-exact off scoped reads; two compressed plan
+  FYIs elided binding constraints that orchestrator review caught from the
+  full doc — plan-review IS where scoped reading gets its safety net; keep
+  it. New protocol rules: merge-wave **patch-id check** for tips that moved
+  past their announced SHA (§5.5) and the **lost-READY TASKS-row fallback**
+  (§5.6), both exercised in anger. BROADCAST append races bit 3× → the
+  re-read-tail rules (§5 ledger). Also proven: key-file-outside-repos spend
+  mechanics (B3: 3/3 live calls first-try, ~$0.17, key never echoed, no
+  worker ever held it in shell env) and the E3 probe set from v1.2/v1.4
+  (adversarial UI probes via fetch-intercept + real keyless/bogus-model
+  boots; 40-way concurrency again clean — the v1.4 `check_same_thread`
+  lesson pre-empted this build's variant at design time).
 
 - **v1.6 — 2026-07-08, context-efficiency pass (PotentialChanges.md review,
   measured against the unusual-whales build).** Baseline that motivated it:
