@@ -150,7 +150,10 @@ Orchestrator drafts the contract files (schemas, types twin, interfaces, DDL)
 FROM the ground truth; you personally review those few files — they're the
 only ones where a mistake is expensive. Live-verify the contract itself
 (round-trip test: write → read → equality, including nulls/edge shapes).
-Then commit the freeze to `main`.
+Then commit the freeze to `main`. Verification must run the BUILD'S OWN
+commands (each track's real build/test invocation, e.g. `tsc -b`, not a
+lookalike like `tsc --noEmit`) — a lookalike can false-green a tree the
+build itself rejects (HesOnFire wave 3).
 
 ### C4. Phase 0 scaffold
 - Fixtures generated **from the real ground-truth sample** (edge rows
@@ -349,6 +352,20 @@ Don't start browser acceptance you can't finish; it defers whole.
   stamp entries with real `date -u` AT post time, not the time you drafted them.
   Worker sessions may not survive the sleep (Codex track died; Claude tracks
   resumed) — check worktree commits before relaunching anything.
+- **Worker-death recovery (HesOnFire wave 3, ~5.5h sleep, one session dead):**
+  declare death only on 2+ missed firings AND zero post-wake mtimes/commits/
+  posts while siblings resumed. Then: reassign unstarted rows to an idle
+  capable worker via DIRECTIVE carrying (a) an **escape clause** — the dead
+  worker may reclaim if it resurrects before the new owner posts a claim-FYI
+  (the claim post is the mutex) — and (b) a **warm-standby auto-claim**: if
+  the owner goes silent 2+ cycles with no commits again, the standby claims
+  immediately, no new ruling. Freeze the dead worker's branch until the
+  ruling settles; never let two writers touch it. Queue an operator note to
+  the human; block nothing on them.
+- **Clock SOURCES can disagree on one box** (HesOnFire wave 3: git-bash
+  `date -u` served stale time while PowerShell `[DateTime]::UtcNow` was
+  correct). Verify your stamp source once per session; append order remains
+  authoritative over stamps, as ever.
 - **Windows curl.exe needs Windows-style paths in `-F` multipart args** even
   when invoked from Git Bash (`/c/...` → curl error 26); and uvicorn binds
   `127.0.0.1` — probe that, not `localhost` (which can resolve `::1` first),
@@ -509,6 +526,39 @@ the orchestrator loop or delegate more; agent idle-stalls → packet/loop
 wording needs the never-idle rule reinforced.
 
 ## 9. Changelog
+
+- **v1.8 — 2026-07-12, from the HesOnFire wave-3 (weather module) build.**
+  **6th consecutive 0-contract-changes-post-freeze; 2nd consecutive
+  0-defects-at-acceptance.** 3 tracks + orch under FULL delegation (owner
+  out of the loop end-to-end: 1 QUESTION answered in ~8 min, one Ryan-pinned
+  number amended on worker evidence per the D29 precedent, notification
+  queued non-blocking). ~2h05m ACTIVE freeze→accepted across a ~7.5h wall
+  that absorbed a ~5.5h HOST SLEEP mid-build. Two new protocol pieces
+  proven in anger: (1) **worker-death recovery** — a worker session died in
+  the host sleep (2nd confirmed occurrence of the recipe-maker failure
+  mode); recovery = reassign its unstarted rows to an idle capable worker
+  via DIRECTIVE **with an escape clause** (dead worker may reclaim if it
+  resurrects BEFORE the new owner posts a claim) + a **warm-standby
+  auto-claim trigger** (if the restored owner goes silent 2+ cycles with no
+  commits, the standby claims immediately, no ruling needed — a repeat
+  failure self-heals). The full cycle ran: death → reassign → resurrection
+  → escape-clause reversal → clean finish; zero work lost, zero
+  double-writers (claim-FYI ordering is the mutex). (2) **Wave
+  resequencing at zero coupling** — a READY verified pre-sleep was merged
+  ahead of its planned position (I3 split into I3a/I3b) because it shared
+  no files/deps with the pending wave; logged as a DECISION with an honest
+  statement of what the early merge did NOT re-verify. New C3 rule from the
+  build's one escaped (pre-freeze-era) breakage: **freeze verification must
+  run the BUILD'S OWN commands** — `tsc --noEmit` false-greened a tree
+  where the build's `tsc -b` failed (a wave-2 dev fixture predated the new
+  frozen fields). Gotchas: **two clock SOURCES on one box disagreed**
+  (git-bash `date -u` served stale time while PowerShell UTC was correct) —
+  verify your stamp source once per session; append order stays
+  authoritative. Guardrails that fired: re-read-the-tail saved a worker
+  from acting on a superseded directive mid-reassignment; announced-SHA
+  rule handled tip drift at every wave; plan-first FYIs caught a
+  model-semantics improvement (slate-relative → absolute anchor) BEFORE it
+  shipped wrong.
 
 - **v1.7 — 2026-07-09, from the recipe-maker build.** 5th consecutive build
   with **0 contract changes post-freeze**; first with **0 gating defects at
