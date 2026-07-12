@@ -130,6 +130,13 @@ other** and surface every conflict as a decision (the mock's extra features,
 the doc's non-goals, staffing, storage, any open decision). Answer them all;
 they become the numbered **decisions-in-force** (D1, D2, …) in TASKS.md that
 agents must not re-ask. Also decide staffing (HOW-TO-USE step 4 heuristic).
+**Reconcile the mock's placeholder DATA COLUMNS against the contract too,
+not just its decisions** — a mock invents whatever fields make its demo
+look right (HesOnFire v1.4: the mock's pick rows showed a POS field the
+frozen Prediction row doesn't serve; caught at build, cheap to catch at
+acceptance). And re-derive any spec list the mock's prose implies: silently
+DROPPED spec items are as much a conflict as added ones (v1.4: a pinned D59
+output column missing from the mock's table needed an owner ruling).
 
 ### C2. Ground-truth pulls  ⭐ highest-leverage step
 For every external dependency (API, library, scrape target, existing system):
@@ -526,6 +533,27 @@ the orchestrator loop or delegate more; agent idle-stalls → packet/loop
 wording needs the never-idle rule reinforced.
 
 ## 9. Changelog
+
+- **v1.9 — 2026-07-12, from the HesOnFire v1.4 (simulator) SOLO build —
+  first full run of the §7.5 solo tier with mock ceremony retained.**
+  Shape proven: FEATURE-ARCH → Claude Design mock → owner ratification of
+  mock-embedded decisions as ONE decision number (weather-D51 pattern) →
+  single-session build → the full §12/§E gate set run solo. **7th
+  consecutive 0-contract-changes; 0 defects at acceptance.** Wall: mock
+  accepted → shipped same day (~2h active across a session-limit reset —
+  continuity held with zero bus/handoff ceremony because state lived in
+  main + the committed spec; the resumed session needed only file re-reads).
+  Mock-acceptance findings that motivated the C1 addition above: (1) the
+  mock's placeholder board carried a POS column the frozen contract doesn't
+  serve — reconcile mock DATA COLUMNS vs types.ts at acceptance, not at
+  build; (2) the mock silently dropped a pinned spec output (p90 drawdown)
+  — dropped items are conflicts too; owner ruled restore-at-build, logged
+  as a rider on the ratification decision. Also proven: acceptance's
+  adversarial no-board probe works purely client-side via a
+  fetch-reject-then-remount (patch `window.fetch`, bounce the SPA view to
+  force the hook's refetch) — no server teardown needed on a shared dev
+  box; and a full-page reload mid-acceptance doubles as the
+  seed-reproducibility check for deterministic-engine features.
 
 - **v1.8 — 2026-07-12, from the HesOnFire wave-3 (weather module) build.**
   **6th consecutive 0-contract-changes-post-freeze; 2nd consecutive
