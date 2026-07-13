@@ -534,6 +534,49 @@ wording needs the never-idle rule reinforced.
 
 ## 9. Changelog
 
+- **v1.10 — 2026-07-13, from the HesOnFire wave-4 (matchups v1.5) build.**
+  **8th consecutive 0-contract-changes-post-freeze; 4th consecutive
+  0-defects-at-acceptance.** 2 tracks + orch, owner reachable (no full
+  delegation). ~1h20m worker-parallel build (launch 23:06Z → accepted
+  00:27Z — fastest wave) inside ~2h40m freeze→accepted; QUESTION latency
+  6–12 min. Proven/learned:
+  (1) **The designed tuning escape hatch fired and WORKED.** A
+  literature-anchored coefficient table shipped with a build-time
+  yardstick (league-mean prediction within ±30% of a gap observed in our
+  own data) + "miss → QUESTION with a sweep, never silently retune". It
+  missed 3.4× on the first live run; ruled same-hour on worker evidence
+  (relative structure kept, absolute scale ×3.0). Any spec shipping
+  literature-derived constants should pin this pattern.
+  (2) **Empirical threshold-setting at merge time.** Badge-style
+  thresholds must not ship as blind defaults or sibling-feature analogies
+  (matchup swings ran ~3× weather swings; the analogy default would have
+  badged 42% of the board). Ruling declares candidate set + rarity target
+  → measure the real distribution on the MERGED tree (scratch refresh) →
+  pick → log the numbers.
+  (3) **Goldens follow the contract.** A CONTRACT-CHANGE that grows a
+  response model must regenerate EVERY golden mirroring that model in the
+  SAME commit, and freeze verification must run ALL standing smokes in
+  scripts/ — not just the build's own commands (extends the v1.8 lesson;
+  the stale prior-wave golden broke that wave's smoke on frozen main,
+  caught only because the worker ran smokes beyond its row's bar —
+  encourage exactly that).
+  (4) **Persisted-badge trap.** benef-style fields are stamped at REFRESH
+  time; a scratch board refreshed under a superseded default is NOT
+  ship-state — re-refresh after any default amend before visual
+  acceptance.
+  (5) **Crossing posts** (two rulings vs two worker posts mid-air)
+  resolve cleanly with explicit "SUPERSEDES <stamp>" naming + append-order
+  authority; never rely on stamps (clock skew chronic).
+  (6) Loop hygiene: one worker went quiet 45+ min after its final READY
+  despite a stand-by directive; retirement proceeded on DIRECT
+  verification (announced SHA an ancestor of main + clean tree + no
+  processes) — treat post-READY silence as benign only after that
+  three-point check. Also reproduced two ledger gotchas verbatim: the
+  self-match when killing by CommandLine from pwsh (exclude pwsh), and
+  the invisible-handle node_modules lock (2nd occurrence — worktree dir
+  deletion defers to a reboot sweep; branch delete + git deregistration
+  are never blocked by it).
+
 - **v1.9 — 2026-07-12, from the HesOnFire v1.4 (simulator) SOLO build —
   first full run of the §7.5 solo tier with mock ceremony retained.**
   Shape proven: FEATURE-ARCH → Claude Design mock → owner ratification of
