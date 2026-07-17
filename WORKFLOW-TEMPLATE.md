@@ -534,6 +534,28 @@ wording needs the never-idle rule reinforced.
 
 ## 9. Changelog
 
+- **v1.11 — 2026-07-17, from the HesOnFire v1.7 (O/U column) SOLO build —
+  smallest tier yet: pre-authored spec addendum (written mid-break, §15 in
+  the module's own FEATURE-ARCH) → same-session ratify → ship.** **9th
+  consecutive 0-contract-changes-post-freeze; 5th consecutive
+  0-defects-at-acceptance.** Wall: ~25 min kickoff→accepted (solo, no mock
+  round — an additive column reusing a shipped table's patterns wholesale;
+  the ONE contract change was declared IN the spec, landed first as its own
+  commit). Two lessons pinned: (1) **Schedule the build ON the
+  data-availability day the spec's verification caveat points at.** Building
+  the morning the upstream went live collapsed C2 ground truth, build, and
+  acceptance into one session — and the FIRST live probe, run before any
+  code existed, falsified a spec assumption: the proposed `{away,home}`
+  day-key is not unique (a real doubleheader sat on the verification
+  slate); ruled into the join decision as nearest-start disambiguation
+  instead of being discovered as a shipped mis-join weeks later. Probe
+  upstream reality before writing the provider, even when the spec reads
+  complete. (2) Write degrade-path acceptance gates as **monkeypatch-to-
+  RAISE, not return-empty** — the raise wording forced a belt-and-suspenders
+  guard at the service call site that the provider's own never-raise
+  contract couldn't guarantee; a return-empty gate would have passed
+  without it.
+
 - **v1.10 — 2026-07-13, from the HesOnFire wave-4 (matchups v1.5) build.**
   **8th consecutive 0-contract-changes-post-freeze; 4th consecutive
   0-defects-at-acceptance.** 2 tracks + orch, owner reachable (no full
