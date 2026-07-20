@@ -91,6 +91,14 @@ Demand in the handoff README (Claude Design produces this if asked):
 > That's a feature, not a bug — each conflict becomes an explicit up-front
 > decision instead of a mid-build improvisation by an agent.
 
+**Audit the README before anyone consumes it (v1.13):** when the mock lands,
+dispatch the `mock-readme-auditor` subagent (card in `repo/agents/`) once —
+it reads the mock's SOURCE and returns gaps/contradictions vs. the README.
+Fold the findings into the README (or log them as explicit open decisions)
+BEFORE the architecture session and the C1 reconciliation consume it — the
+planning sessions read only the README, and C1 must operate on two clean,
+complete artifacts.
+
 ## 3. Phase B — Architecture session
 
 Input: the brief + the mock README, in a fresh session (not the one that will
@@ -138,13 +146,31 @@ acceptance). And re-derive any spec list the mock's prose implies: silently
 DROPPED spec items are as much a conflict as added ones (v1.4: a pinned D59
 output column missing from the mock's table needed an owner ruling).
 
+**Do not delegate the reconciliation itself (v1.13).** The conflicts between
+the two artifacts ARE the decision list, and they are findable precisely
+because the orchestrator reads both raw and unmediated, having authored
+neither. A summarizing subagent inserts a third author between — and
+summaries resolve small conflicts *silently*, the exact failure the
+authorship-separation rule exists to prevent. Both artifacts are working
+set anyway (referenced all build long), so there's no token win to be had.
+Permitted, optional: after producing your OWN conflict list, a subagent may
+independently produce a *candidate* list as a completeness check — additive,
+never substitutive; any conflict it found that you missed gets adjudicated
+by you against the raw artifacts.
+
 ### C2. Ground-truth pulls  ⭐ highest-leverage step
 For every external dependency (API, library, scrape target, existing system):
-**run it for real, now**, and pin the observed facts in `DEV-NOTES.md`:
-exact column names/dtypes, payload shapes, encodings, edge rows, auth quirks.
-Save a real sample as the fixture source.
+**run it for real, now** — as dispatch-and-review (v1.13): one
+`ground-truth-probe` subagent per dependency, **dispatched in parallel**
+(which also compresses Phase C wall-clock). Each probe runs the dependency,
+saves the raw sample to disk FIRST as the fixture source, and returns pinned
+facts — exact column names/dtypes, payload shapes, encodings, edge rows,
+auth quirks — each with a verbatim excerpt from the raw output, plus 1–3
+proposed smoke assertions and a mandatory anomalies section. The
+orchestrator reviews the pinned-facts blocks and writes/approves the
+`DEV-NOTES.md` entries; raw payloads never enter the orchestrator context.
 
-Rules that make this work:
+Rules that make this work (they now bind the probe cards' output):
 - DEV-NOTES states: "facts, not guesses — if reality differs, QUESTION the
   bus, don't improvise; update this file in the same commit as the fix."
 - Every "pinned fact" later cited in a bootstrap packet must come from here.
@@ -171,8 +197,12 @@ build itself rejects (HesOnFire wave 3).
 - Consider absorbing tiny foundational implementations into Phase 0 (HesOnFire
   absorbed the ~50-line db layer) — every downstream track then starts against
   working code, and you review it while you're both looking.
-- Environment sanity run (both dev servers boot) so N agents don't each
-  rediscover the same OS quirks.
+- Environment sanity run via the `env-sanity-runner` subagent (v1.13): it
+  boots every dev server / toolchain from a clean state following only the
+  repo's own docs (that's part of the test) and returns PASS/FAIL + gotchas
+  per component, full logs staying on disk — so N agents don't each
+  rediscover the same OS quirks and boot logs never enter the planning
+  context. The gotchas become DEV-NOTES / bootstrap-packet environment facts.
 - **Worktrees are cut LAST**, from the finished Phase-0 main — identical
   verified baseline for every branch.
 
@@ -386,7 +416,7 @@ Don't start browser acceptance you can't finish; it defers whole.
   `127.0.0.1` — probe that, not `localhost` (which can resolve `::1` first),
   the mirror image of the Vite-binds-`::1` gotcha.
 
-## 5.5 Token & cache hygiene (Phase D economics)
+## 5.5 Token & cache hygiene
 
 Facts the rules below depend on (v1.12):
 
@@ -500,6 +530,52 @@ The rules:
   **one** worker (the most self-contained track) and compare its retro
   metrics against the veterans (§8 questions 7–8).
 
+### Upfront-phase dispatch: working set vs. read-once (v1.13)
+
+The "subagents for file-heavy exploration" guardrail generalizes to the
+upfront phases, where the planning session runs the most expensive model
+and spikes 0 → ~100k tokens within minutes of Phase C. Before that session
+(or the Phase B session) reads anything sizable, apply one test:
+**"Will I need to re-reason over the raw content later, or only its
+conclusions?"**
+
+- **Working set** (re-reasoned over repeatedly) → read it into the main
+  session. This is an *investment*, not waste: cached after first read,
+  and it's why the orchestrator can answer QUESTIONs decisively hours
+  later. Includes: the brief, Architecture.md, the mock **README**,
+  decisions-in-force, DEV-NOTES, TASKS, this template.
+- **Read-once bulk** (only conclusions needed) → dispatch a subagent; the
+  main session receives the distilled result. Includes: raw API payloads
+  from ground-truth probes, existing-codebase file contents, the mock's
+  *source code*, dependency-install and server-boot logs, golden-master
+  capture output. (Otherwise the orchestrator pays full price to ingest
+  bulk, then ~0.1× on every subsequent firing forever, for content it will
+  never look at again.)
+
+**Model asymmetry:** exploration subagents run a cheaper tier than the
+planning session — synthesis, reconciliation, and contract drafting are
+where the strong model earns its cost; probe/survey/capture work is
+mechanical. The cards ship in `repo/agents/` and are copied to the product
+repo's `.claude/agents/` at setup (HOW-TO-USE step 2); the frontmatter
+`model:` field pins the tier (`sonnet`, `haiku`, `opus`, or `inherit`):
+
+| Subagent | Model | Why |
+|---|---|---|
+| ground-truth-probe | `sonnet` | Mechanical but must transcribe facts exactly |
+| archaeology-mapper | `sonnet` | Reading + summarizing code structure |
+| golden-master-capture | `haiku` or `sonnet` | Run + record; near-zero judgment |
+| mock-readme-auditor | `sonnet` | Careful diffing of behavior vs. doc |
+| env-sanity-runner | `haiku` | Boot servers, report pass/fail + gotchas |
+
+The savings multiply: bulk tokens leave the expensive session's *persistent*
+context AND run on a cheaper model's *disposable* context. Every card ends
+with an output contract the parent acts on alone; fidelity risk is fenced by
+raw-fixture-to-disk-first, verbatim excerpts per pinned fact, and the
+mandatory anomalies-never-empty-and-silent section, with the standing
+smoke-assertion rule as backstop (§8 question 9 audits this). The one place
+NOT to delegate: **C1 reconciliation stays raw** (see the do-not-delegate
+rule in §C1).
+
 ## 6. Phase E — Close-out checklist
 
 - [ ] Final acceptance run by the orchestrator through the REAL UI (browser
@@ -553,10 +629,10 @@ about *internal* reality — same medicine: run it, observe it, pin it.
 | Phase | Greenfield (above) | Existing-project variant |
 |---|---|---|
 | A. Mock | full app mock | mock only the new/changed surface; pin "everything else stays visually identical" as a decision |
-| B. Architecture | write Architecture.md | **archaeology session**: generate/refresh CLAUDE.md, map the existing seams and module ownership, then write a FEATURE-ARCH.md for the change — same sections, but "contract of record" = the EXISTING surface plus your deltas |
-| C2. Ground truth | probe external APIs | **golden-master captures**: run the current system, save real request/response pairs and current behavior as fixtures; these become regression checks the agents must not break |
+| B. Architecture | write Architecture.md | **archaeology session**: fan out parallel `archaeology-mapper` subagents (one per subsystem, v1.13) and synthesize their seam maps into the refreshed CLAUDE.md + a FEATURE-ARCH.md for the change — without holding file contents (targeted follow-ups are a narrow re-dispatch, not a broad read); same sections, but "contract of record" = the EXISTING surface plus your deltas |
+| C2. Ground truth | probe external APIs | **golden-master captures** via `golden-master-capture` subagent(s) (v1.13): run the current system, save real request/response pairs and current behavior as fixtures; these become regression checks the agents must not break — the orchestrator reviews the capture index, never the raw transcripts |
 | C3. Freeze | freeze the new contract | pin the EXISTING contract as the baseline (snapshot the API surface/schemas); deltas to it are the only sanctioned changes; everything else changing = CONTRACT-CHANGE |
-| C4. Phase 0 | scaffold + stubs | **seams audit first**: if two tracks must touch the same file, either refactor-first as a P0 task (create the seam, land it on main before fan-out) or serialize those rows — never let two agents share a file |
+| C4. Phase 0 | scaffold + stubs | **seams audit first**: merge the mappers' `## Ownership candidates` outputs into the seam-conflict list (no separate audit pass, v1.13); if two tracks must touch the same file, either refactor-first as a P0 task (create the seam, land it on main before fan-out) or serialize those rows — the call is the orchestrator's, never a subagent's; never let two agents share a file |
 | C5. Bus | decisions-in-force | add explicit **"do not refactor / do not touch"** decisions — agents love improving adjacent code; name what's off-limits |
 | D. Build | merge waves | every wave's verification includes the golden-master regression run, not just the new feature's checks |
 | E. Close | acceptance | acceptance = new behavior works AND old behavior unchanged (golden masters pass) |
@@ -643,8 +719,10 @@ After every build (~15 min, while the bus is fresh):
    re-ask an answered question, violate an established convention, or
    re-derive a recorded fact? (each instance = a gap in the RESPAWN skeleton
    — fix the skeleton); (8) which sessions hit auto-compaction, and could a
-   deliberate recycle at an earlier boundary have preempted it? Then propose
-   concrete edits to bus-template/WORKFLOW-TEMPLATE.md and HOW-TO-USE.md.
+   deliberate recycle at an earlier boundary have preempted it? (9) did any
+   defect trace back to a fact a subagent summarized away? (if yes, tighten
+   that card's output contract). Then propose concrete edits to
+   bus-template/WORKFLOW-TEMPLATE.md and HOW-TO-USE.md.
    ```
 2. Apply the edits: new gotchas → §5 ledger; new guardrails → §C5 and the
    BOOTSTRAP skeleton; process changes → the phase that owns them.
@@ -659,6 +737,36 @@ the orchestrator loop or delegate more; agent idle-stalls → packet/loop
 wording needs the never-idle rule reinforced.
 
 ## 9. Changelog
+
+- **v1.13 — 2026-07-20, upfront-phase subagents pass
+  (UPFONT-SUBAGENTS-BRIEF.md; companion to v1.12's Phase D loop hygiene).**
+  Problem: the planning session runs the most expensive model and spikes
+  0 → ~100k tokens within minutes of Phase C — mostly bulk read once to
+  extract a conclusion, then re-sent (cached, but not free) on every loop
+  firing for the rest of the build. Core rule (new §5.5 subsection), applied
+  before reading anything sizable: **"will I re-reason over the raw content
+  later, or only its conclusions?"** Working set (brief, Architecture.md,
+  mock README, decisions-in-force, DEV-NOTES, TASKS, this template) → read
+  it in; that's the accumulator investment. Read-once bulk (raw probe
+  payloads, existing-codebase contents, mock source, install/boot logs,
+  capture output) → dispatch a subagent that returns the distilled result.
+  Five agent cards ship in `repo/agents/` (copied to `.claude/agents/` at
+  setup step 2), pinned to cheaper model tiers: ground-truth-probe,
+  archaeology-mapper, golden-master-capture, mock-readme-auditor,
+  env-sanity-runner — each ending in an output contract the parent acts on
+  alone. C2 becomes dispatch-and-review (parallel probes; orchestrator
+  reviews pinned-facts blocks into DEV-NOTES; raw payloads never enter its
+  context); Phase A gains the mock-README audit at the A→B boundary; §7
+  archaeology/goldens fan out likewise and the C4 seams audit merges the
+  mappers' Ownership-candidates outputs. Fidelity risk is fenced three ways
+  — raw-fixture-to-disk-first, verbatim excerpt per pinned fact, mandatory
+  anomalies-never-empty-and-silent section — with the standing
+  smoke-assertion rule as backstop; §8 gains retro question 9. **C1
+  reconciliation stays raw in the orchestrator's own context, deliberately**
+  (a summarizing subagent is a third author; summaries resolve small
+  conflicts silently — an additive candidate-conflict check is the only
+  sanctioned subagent role there). Contract freeze, merge-wave protocol,
+  verification gates: untouched.
 
 - **v1.12 — 2026-07-20, token & cache efficiency pass
   (TOKEN-EFFICIENCY-BRIEF.md).** Motivation: every `/loop` firing re-sends

@@ -25,7 +25,8 @@ bus-template/
 │  └─ tools/bus-status.ps1  # one-shot board digest (agents run it every cycle)
 └─ repo/              # → files that go INSIDE the new product repo
    ├─ COORDINATION.md # the full protocol (generic; fill the contract-file list)
-   └─ CLAUDE.md       # agent bootstrap skeleton
+   ├─ CLAUDE.md       # agent bootstrap skeleton
+   └─ agents/         # upfront-phase subagent cards → copy to .claude/agents/
 ```
 
 ## Setup checklist for a new project `<proj>`
@@ -36,7 +37,10 @@ bus-template/
    stubbed endpoints). Parallelism only works against a frozen contract.
 2. **Drop in the repo files.** Copy `repo/COORDINATION.md` + `repo/CLAUDE.md`
    into the repo root; replace every `<proj>`/`<...>` placeholder; fill the
-   contract-file list in COORDINATION §6. Commit to `main`.
+   contract-file list in COORDINATION §6. Also copy `repo/agents/` → the
+   product repo's `.claude/agents/` (the upfront-phase subagent cards —
+   cheap-model tiers pinned in frontmatter; see `repo/agents/README.md`).
+   Commit to `main`.
 3. **Copy the bus.** `bus/` → `source/<proj>-bus/`. Rename `INBOX/_agent_/`
    (one dir per agent) and `STATUS/_agent_.md` (one file per agent). Keep
    `INBOX/ryan/`. `git init` inside the bus (throwaway repo, never merged).
@@ -101,6 +105,9 @@ bus-template/
   STATUS update — one-line messages are fine). Delta reads
   (`git log <last_seen>..HEAD`) only work against committed history, and the
   bus git log doubles as the retro timeline.
+- **Planning sessions dispatch read-once bulk** (v1.13: probes, code
+  surveys, captures, boot logs) to cheap-model subagents; they read
+  conclusions, not payloads. Exception: C1 reconciliation is always raw.
 - **Freeze the cache-invalidators before launch** (v1.12): no `/model`
   switches inside a running loop session (different-model subtask →
   subagent); MCP server set frozen and trimmed to what the build needs;
