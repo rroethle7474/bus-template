@@ -31,6 +31,11 @@ Never let a lesson stay only in your head or a dead bus.
 everything verifiable up front, freeze the contract, then let agents run at
 full speed inside those walls.
 
+Session-zero kickoff cards — copy-paste prompts that point a fresh session
+at the right reading for Phase B, Phase C, and the brownfield
+tier-test/archaeology starts, plus the per-session `--add-dir` access map —
+live in `STARTER-PROMPTS.md` (kit root). Phase D launch cards are in §5.
+
 (After v1 ships, changes flow through the §7.5 maintenance tiers — the full
 machinery re-erects only when a change's blast radius demands it.)
 
@@ -239,7 +244,7 @@ drains the inbox and finds the BOOTSTRAP):
 
 ```
 cd <worktrees>\<proj>-<agent>
-claude --model opus
+claude --model opus --add-dir ..\..\<proj>-bus
 /loop 10m You are the <agent> agent for <proj>. Start each cycle with the
 delta check: git -C ../../<proj>-bus log --oneline <last_seen>..HEAD (your
 last_seen: SHA is in your STATUS file) + a glob of your own inbox. Nothing
@@ -255,9 +260,11 @@ Commit the bus after every write. The bus is your only channel — never wait
 for direct chat input.
 ```
 
-Orchestrator (the Phase-C session, strongest model — context is already loaded;
-or a FRESH session opened with: *"Read ../<proj>-bus/RUNBOOK.md and the
-BROADCAST tail, then run the loop below"* — C6 makes that a full bootstrap):
+Orchestrator (the Phase-C session, strongest model — context is already
+loaded; `/add-dir ../<proj>-bus` there if not done at C5. Or a FRESH session
+opened with `claude --add-dir ../<proj>-bus` and: *"Read
+../<proj>-bus/RUNBOOK.md and the BROADCAST tail, then run the loop below"* —
+C6 makes that a full bootstrap):
 
 ```
 /loop 5m You are <you>(orchestrator) for <proj>. Start each cycle with
@@ -737,6 +744,24 @@ the orchestrator loop or delegate more; agent idle-stalls → packet/loop
 wording needs the never-idle rule reinforced.
 
 ## 9. Changelog
+
+- **v1.14 — 2026-07-20, session-zero starter prompts + launch-card access
+  flags.** New `STARTER-PROMPTS.md` in the kit root: copy-paste kickoff
+  cards for the sessions BEFORE Phase D — greenfield Phase B (architecture;
+  §3-quality-bar-only read) and Phase C (orchestrator kickoff: reads
+  everything, runs C1–C6, pauses for owner ratification at the C3 freeze),
+  plus the brownfield kickoff/tier-test card (does the whole job at tier 0
+  or says "escalate") and the tier-2 archaeology card. Rationale: a fresh
+  empty repo has no CLAUDE.md pointing anywhere — the opening prompt must
+  carry the pointers, and ONLY pointers; the artifacts carry the context.
+  Also: launch cards now grant bus access at launch (worker card gains
+  `--add-dir ..\..\<proj>-bus`; orchestrator card notes `/add-dir` /
+  `--add-dir`) — the bus lives outside every working directory by design,
+  and a file-tool permission prompt mid-cycle is exactly the
+  "waiting on input" the worker guardrails forbid: an unattended worker
+  stalls on the dialog. Per-session access map in STARTER-PROMPTS.md;
+  nobody adds `worktrees/` (each worker's cwd IS its worktree; orchestrator
+  heartbeat checks go through git/PowerShell, not file tools).
 
 - **v1.13 — 2026-07-20, upfront-phase subagents pass
   (UPFONT-SUBAGENTS-BRIEF.md; companion to v1.12's Phase D loop hygiene).**

@@ -8,12 +8,15 @@ Copy-rename-fill; don't reinvent.
 > project lifecycle (design mock → architecture → planning/ground-truth →
 > parallel build → close-out + retro). This file covers the bus mechanics that
 > lifecycle plugs into. The workflow doc is versioned by post-build retros.
+> Session-zero kickoff prompts (Phase B/C, brownfield tier test, archaeology)
+> are copy-paste cards in [`STARTER-PROMPTS.md`](./STARTER-PROMPTS.md).
 
 ## Layout of this template
 
 ```
 bus-template/
 ├─ HOW-TO-USE.md      # this file
+├─ STARTER-PROMPTS.md # session-zero kickoff cards (Phase B/C, brownfield starts)
 ├─ bus/               # → copy to  ../<project>-bus/   (sibling of the repo)
 │  ├─ README.md       # protocol quick-reference (generic)
 │  ├─ BROADCAST.md    # empty feed, header rules only
@@ -61,7 +64,10 @@ bus-template/
    `git worktree add ../worktrees/<agent> -b agent/<agent>` (prefix
    `<proj>-<agent>` if two projects ever run at once).
 7. **Launch.** One terminal per agent, in its worktree, started DIRECTLY with
-   its `/loop` (copy the §5 launch cards in WORKFLOW-TEMPLATE.md). Worker
+   its `/loop` (copy the §5 launch cards in WORKFLOW-TEMPLATE.md; launch
+   `claude` with `--add-dir ..\..\<proj>-bus` — the bus is outside the
+   worktree, and a file-tool permission prompt mid-loop stalls an unattended
+   worker). Worker
    cycles are **delta-first**: `git -C <bus> log --oneline <last_seen>..HEAD`
    + an inbox glob before anything else — nothing new and no row in progress
    means the cycle ends without reading any bus file in full. The first
