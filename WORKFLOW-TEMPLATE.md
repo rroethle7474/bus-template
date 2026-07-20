@@ -210,15 +210,19 @@ drains the inbox and finds the BOOTSTRAP):
 ```
 cd <worktrees>\<proj>-<agent>
 claude --model opus
-/loop 10m You are the <agent> agent for <proj>. Start each cycle with
+/loop 10m You are the <agent> agent for <proj>. Start each cycle with the
+delta check: git -C ../../<proj>-bus log --oneline <last_seen>..HEAD (your
+last_seen: SHA is in your STATUS file) + a glob of your own inbox. Nothing
+new and no row in progress → advance last_seen and end the cycle WITHOUT
+reading any bus file in full. Otherwise run
 pwsh ../../<proj>-bus/tools/bus-status.ps1 -Agent <agent> (one digest: pending
-inbox, BROADCAST since your cursor, open rows, stale statuses). Drain your inbox
-(your BOOTSTRAP packet is there — follow it fully on first cycle, INCLUDING its
-Read scope), process the new BROADCAST entries and advance last_seen_broadcast
-in your STATUS, check TASKS.md. Continue your in-progress row; if an ANSWER
-or READY unblocks you, resume immediately. The bus is your only channel — never
-wait for direct chat input. If nothing is new and your rows are done or your
-question is posted, update STATUS and end the cycle.
+inbox, BROADCAST since your cursor, open rows, stale statuses), drain your
+inbox (your BOOTSTRAP packet is there — follow it fully on first cycle,
+INCLUDING its Read scope), read the new BROADCAST entries as diffs and advance
+last_seen_broadcast + last_seen in your STATUS, check TASKS.md. Continue your
+in-progress row; if an ANSWER or READY unblocks you, resume immediately.
+Commit the bus after every write. The bus is your only channel — never wait
+for direct chat input.
 ```
 
 Orchestrator (the Phase-C session, strongest model — context is already loaded;
@@ -239,6 +243,10 @@ increases queue for <you>.
 
 Cadence logic: workers 10m (loop is their safety net, not their engine),
 orchestrator 5m → worst-case unblock latency ~15 min at half the churn.
+Never tighten cadence below the card's default hoping to "help the cache" —
+it only multiplies firings. Workers on long heads-down rows may run `/loop`
+in dynamic (self-paced) mode and stretch to 20–30 min while the bus is quiet
+(§5.5).
 
 **Delegation:** if you'll be away, the orchestrator's FIRST cycle posts a
 DECISION recording its authority (make all calls within decisions-in-force,
@@ -377,6 +385,120 @@ Don't start browser acceptance you can't finish; it defers whole.
   when invoked from Git Bash (`/c/...` → curl error 26); and uvicorn binds
   `127.0.0.1` — probe that, not `localhost` (which can resolve `::1` first),
   the mirror image of the Vite-binds-`::1` gotcha.
+
+## 5.5 Token & cache hygiene (Phase D economics)
+
+Facts the rules below depend on (v1.12):
+
+- **Prompt caching is automatic and already working.** Claude Code manages
+  cache breakpoints itself; recent sessions use up to a 1-hour cache TTL, so
+  5m/10m loop cadences re-enter with a warm cache. Cached tokens count at
+  roughly a tenth of uncached input.
+- **Every loop firing re-sends the session's entire conversation.** A worker
+  at ~150k context firing 6×/hour → ~90k token-equivalents/hour of pure
+  re-reading *per agent, at full cache-hit rates*, before any real work.
+  Multiply by N workers + a 12-firings/hour orchestrator and loop overhead
+  rivals the build itself.
+- **Cache invalidation is a prefix match.** Anything that changes the request
+  prefix forces full-price re-processing of everything after it: switching
+  models mid-session, adding/removing MCP servers (tool schemas sit at the
+  very front of every request), editing CLAUDE.md mid-build (loaded into the
+  prefix), and compaction (rewrites history → next firing re-caches
+  everything at the write premium).
+- **Auto-compaction is the hidden failure mode of long-lived workers.** A
+  session that runs long enough gets compacted *involuntarily*: the harness
+  chooses what survives, detail is lost possibly mid-row, and the whole cache
+  is invalidated. Strictly worse than a deliberate handoff at a boundary.
+
+Quality in this workflow rests on the *process gates* (frozen contract,
+one-live-verification-before-DONE, independent merge-wave verification,
+acceptance), which are session-independent — not on any one session's
+memory. That's what makes these levers safe: smaller per-firing context,
+fewer firings, no invalidation events, and deliberate (never involuntary)
+amnesia.
+
+| # | Change | Lever |
+|---|--------|-------|
+| 1 | Git-delta bus checks — idle cycles near-free | smaller context |
+| 2 | Condition-triggered worker recycling via RESPAWN packet | avoid auto-compaction |
+| 3 | No cache-invalidators mid-build (model, MCP set, root docs frozen) | no invalidation |
+| 4 | Subagents for file-heavy exploration | smaller context |
+| 5 | Cadence: never tighter than needed; dynamic pacing when quiet | fewer firings |
+| 6 | Rotate BROADCAST.md at phase boundaries | smaller context |
+
+1, 3, 4, 5, 6 are unconditional hygiene — always on. 2 is a **pressure
+valve** that fires only on genuinely long builds; on a short build
+(HesOnFire-class, ~90 min) its trigger conditions never become true.
+
+### Standing hygiene (changes 1, 3–6)
+
+- **Delta-first cycles** (1): every cycle opens with
+  `git -C <bus> log --oneline <last_seen>..HEAD` + a glob of your own inbox;
+  nothing new and no row in progress → end the cycle without reading any bus
+  file in full; read BROADCAST as diffs, not whole files. Mechanics in
+  COORDINATION §5 rule 1; enabled by **commit-the-bus-after-every-write**
+  (COORDINATION §5 rule 10).
+- **No cache invalidators mid-build** (3): no `/model` switches in a running
+  loop session — a different-model subtask goes to a subagent. The MCP
+  server set is frozen before launch and trimmed to what the build needs.
+  CLAUDE.md / COORDINATION.md / ARCHITECTURE.md are frozen during Phase D —
+  doc refreshes are Phase E work, after the loops stop.
+- **Subagents for file-heavy exploration** (4): a survey that reads many
+  files to answer one question goes to a subagent that returns the
+  conclusion; the loop session's own context is re-sent every firing — keep
+  it lean.
+- **Cadence discipline** (5): see the cadence note under the launch cards —
+  never tighter than the card's default; dynamic (self-paced) mode stretching
+  to 20–30 min on quiet heads-down rows.
+- **BROADCAST rotation** (6): at each phase boundary the orchestrator
+  archives the feed to `BROADCAST-phase-<N>.md` and starts the live file
+  fresh (header only). Git history + archives remain the full record.
+
+### Worker recycling via RESPAWN (change 2 — the pressure valve)
+
+A worker's accumulated context holds four kinds of knowledge that transfer
+very differently to a fresh session: (1) **recorded facts & decisions**
+(ANSWERs, DECISIONs, pinned ground truth) — already externalized on the
+bus / DEV-NOTES, transfers losslessly; (2) **learned environment quirks** —
+codifiable, but only if written down; (3) **tacit design context** —
+transfers poorly *unless deliberately distilled*; (4) **in-flight working
+state** — transfers worst (pausing mid-task already forces a HANDOFF).
+Right after a row lands verified on main, nearly all remaining value is
+types 1–2 (already external) — the cheap moment for amnesia. Mid-row the
+ratio inverts — never recycle there. And the veteran doesn't live forever
+anyway: on a long build it hits auto-compaction, which is worse than
+recycling on every axis (involuntary, mid-stride, lossy on the harness's
+terms, cache-destroying). **The choice is not veteran-vs-fresh; it's choose
+your amnesia point or let the harness choose it.**
+
+The rules:
+
+- **Asymmetric by role.** The **orchestrator is never recycled** — it is
+  the designated context accumulator (Phase C runs in the session that
+  later runs the build). Only workers recycle. This is also where the
+  volume is: one orchestrator vs N workers.
+- **Condition-triggered, not scheduled.** A worker recycles only when **all
+  three** hold:
+  1. **Clean boundary** — current row landed verified on main (or DONE +
+     merge-wave complete), nothing in flight, inbox drained.
+  2. **Context is heavy** — roughly past half the context window, or the
+     session is approaching auto-compaction.
+  3. **Meaningful work remains** in its track. One row from done → finish
+     and stand down normally instead.
+- **The distillation is the quality protection.** Before stopping its loop,
+  the retiring worker writes a `RESPAWN` packet into **its own inbox**
+  (skeleton ships in the bus template next to BOOTSTRAP) — one deliberate
+  turn converting ~150k tokens of transcript into ~2–3k tokens of curated
+  notes, written by the only entity that knows what mattered, while it
+  still knows. Any environment facts not yet in DEV-NOTES get pushed into
+  DEV-NOTES in the same breath (existing same-commit rule).
+- **Relaunch reuses existing mechanics.** The standard one-line launch
+  card, unchanged; the fresh session's first cycle drains the inbox and
+  finds the RESPAWN packet exactly as it would a BOOTSTRAP. Zero new
+  protocol surface.
+- **Trial before trusting.** First build with this policy: enable it on
+  **one** worker (the most self-contained track) and compare its retro
+  metrics against the veterans (§8 questions 7–8).
 
 ## 6. Phase E — Close-out checklist
 
@@ -517,8 +639,12 @@ After every build (~15 min, while the bus is fresh):
    post-freeze (target: 0); (3) every stall >15 min and its cause; (4) every
    defect and WHICH stage caught it (packet gap? missing ground truth? missing
    smoke assertion?); (5) every QUESTION and its answer latency; (6) which
-   guardrail fired and which was dead weight. Then propose concrete edits to
-   bus-template/WORKFLOW-TEMPLATE.md and HOW-TO-USE.md.
+   guardrail fired and which was dead weight; (7) did any respawned worker
+   re-ask an answered question, violate an established convention, or
+   re-derive a recorded fact? (each instance = a gap in the RESPAWN skeleton
+   — fix the skeleton); (8) which sessions hit auto-compaction, and could a
+   deliberate recycle at an earlier boundary have preempted it? Then propose
+   concrete edits to bus-template/WORKFLOW-TEMPLATE.md and HOW-TO-USE.md.
    ```
 2. Apply the edits: new gotchas → §5 ledger; new guardrails → §C5 and the
    BOOTSTRAP skeleton; process changes → the phase that owns them.
@@ -533,6 +659,33 @@ the orchestrator loop or delegate more; agent idle-stalls → packet/loop
 wording needs the never-idle rule reinforced.
 
 ## 9. Changelog
+
+- **v1.12 — 2026-07-20, token & cache efficiency pass
+  (TOKEN-EFFICIENCY-BRIEF.md).** Motivation: every `/loop` firing re-sends
+  the session's entire conversation (~90k token-equivalents/hour of pure
+  re-reading per ~150k-context worker, before any work), cache invalidation
+  is a prefix match (model switches, MCP-set changes, root-doc edits,
+  compaction), and auto-compaction is involuntary lossy amnesia that also
+  destroys the cache. Six changes, none touching a quality gate (new §5.5):
+  (1) **git-delta bus checks** — cycles open with
+  `git log <last_seen>..HEAD` + an inbox glob; idle cycles end without
+  reading any bus file in full; BROADCAST read as diffs; new STATUS
+  `last_seen:` field; enabled by the new **commit-the-bus-after-every-write**
+  rule (COORDINATION §5 rule 10). (2) **Condition-triggered worker recycling
+  via RESPAWN packets** (new message type + inbox template) — deliberate
+  distillation at a clean boundary instead of involuntary auto-compaction;
+  orchestrator never recycles; all-three trigger conditions (clean boundary,
+  heavy context, work remaining); trial on ONE worker first; §8 retro gains
+  questions 7–8. (3) **No cache invalidators mid-build** — model, MCP set,
+  and root docs (CLAUDE.md / COORDINATION.md / ARCHITECTURE.md) frozen
+  during Phase D; doc refreshes are Phase E. (4) **Subagents for file-heavy
+  surveys** — the loop context is re-sent every firing; keep it lean.
+  (5) **Cadence discipline** — never tighter than the card default; dynamic
+  pacing (20–30 min) on quiet heads-down rows. (6) **BROADCAST rotation** at
+  phase boundaries to `BROADCAST-phase-<N>.md`. Explicitly deferred:
+  orchestrator/upfront-session context refinement (the next optimization
+  target). Verification gates, merge-wave protocol, and contract-freeze
+  discipline: byte-identical.
 
 - **v1.11 — 2026-07-17, from the HesOnFire v1.7 (O/U column) SOLO build —
   smallest tier yet: pre-authored spec addendum (written mid-break, §15 in

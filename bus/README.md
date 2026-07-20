@@ -25,11 +25,15 @@ This README is only a quick reference.
 
 ## The five things every agent does each cycle (COORDINATION.md §5)
 
-1. **Run `pwsh tools/bus-status.ps1 -Agent <you>`** (pending inbox, BROADCAST
-   entries since your `last_seen_broadcast` cursor, open TASKS rows, stale
-   statuses — one output instead of four file reads). Then drain your
-   `INBOX/`, process the new BROADCAST entries, and **advance the cursor in
-   your STATUS file**.
+1. **Delta check first**: `git -C <bus> log --oneline <last_seen>..HEAD`
+   (your `last_seen:` bus SHA lives in your STATUS file) + a glob of your own
+   `INBOX/`. Nothing new and no row in progress → advance `last_seen` and end
+   the cycle — don't read any bus file in full. Otherwise run
+   `pwsh tools/bus-status.ps1 -Agent <you>` (pending inbox, BROADCAST entries
+   since your `last_seen_broadcast` cursor, open TASKS rows, stale statuses —
+   one output instead of four file reads), drain your `INBOX/`, read the new
+   BROADCAST entries **as diffs** (`git diff <last_seen> -- BROADCAST.md`),
+   and **advance both cursors in your STATUS file**.
 2. **Claim before you build** — set your `TASKS.md` row to `in-progress (you)`.
 3. **Contract change?** Serialize it: `CONTRACT-CHANGE` into every other
    agent's INBOX → wait for `ACK`s → land it small with regenerated artifacts →
@@ -44,7 +48,7 @@ This README is only a quick reference.
 `INBOX/<recipient>/<UTC-ts>-<from>-<TYPE>.md`, e.g.
 `INBOX/api-core/2026-07-04T0912Z-ui-core-CONTRACT-CHANGE.md`.
 **Delete the file once you've actioned it** — files sitting in your INBOX are
-your open items. (BOOTSTRAP/HANDOFF packets may stay for the record.)
+your open items. (BOOTSTRAP/HANDOFF/RESPAWN packets may stay for the record.)
 
 ## House rules beyond the original protocol (learned the hard way)
 
@@ -55,3 +59,17 @@ your open items. (BOOTSTRAP/HANDOFF packets may stay for the record.)
 - **QUESTIONs on the bus, not chat-only** — the trail must survive sessions.
 - **Merges happen at Ryan's direction** — commit to your `agent/<name>` branch,
   announce, and wait; don't push or merge to `main` unless directed.
+- **Commit the bus repo after every write** (post, TASKS edit, STATUS update;
+  one-line messages are fine) — the rule-1 delta check reads committed
+  history; an uncommitted post is invisible to every other agent's cycle
+  opener.
+- **Deliberate recycle beats auto-compaction**: a context-heavy worker at a
+  clean boundary (row verified on main, nothing in flight, real work
+  remaining) writes a `RESPAWN` packet to its OWN inbox — a distillation
+  (conventions in force, map of what it built, dead ends, next row), not a
+  status dump; template in `INBOX/_agent_/`, trigger conditions in
+  WORKFLOW-TEMPLATE §5.5 — then stops its loop. The relaunched session finds
+  it exactly as it would a BOOTSTRAP.
+- **BROADCAST rotates at phase boundaries** — the orchestrator archives the
+  live feed to `BROADCAST-phase-<N>.md` and restarts `BROADCAST.md` fresh
+  (header only); the archives + the bus git log remain the full record.

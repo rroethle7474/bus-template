@@ -56,10 +56,13 @@ bus-template/
 6. **Cut worktrees** from the frozen main:
    `git worktree add ../worktrees/<agent> -b agent/<agent>` (prefix
    `<proj>-<agent>` if two projects ever run at once).
-7. **Launch.** One terminal per agent, in its worktree, one line each:
-   *"You are the `<agent>` agent for `<proj>`. Read CLAUDE.md, then drain your
-   inbox at `../../<proj>-bus/INBOX/<agent>/` and follow the bootstrap there."*
-   Orchestrator session in the main repo: `/loop 10m check the bus and summarize`.
+7. **Launch.** One terminal per agent, in its worktree, started DIRECTLY with
+   its `/loop` (copy the §5 launch cards in WORKFLOW-TEMPLATE.md). Worker
+   cycles are **delta-first**: `git -C <bus> log --oneline <last_seen>..HEAD`
+   + an inbox glob before anything else — nothing new and no row in progress
+   means the cycle ends without reading any bus file in full. The first
+   firing drains the inbox and follows the BOOTSTRAP. Orchestrator: the §5
+   orchestrator card (`/loop 5m`).
 8. **Merge cadence:** land verified work promptly, at your direction, one small
    wave at a time. Verify every wave: test suite + linter + contract-diff-empty
    + production build. Push after verify.
@@ -94,3 +97,13 @@ bus-template/
   `tools/bus-status.ps1` opens every cycle. Full-doc reads are for reviews
   and contract work — not the default. A 65KB architecture doc read in full
   by every session start cost ~200–300k tokens across one real build.
+- **Commit the bus after every post** (v1.12; BROADCAST append, TASKS edit,
+  STATUS update — one-line messages are fine). Delta reads
+  (`git log <last_seen>..HEAD`) only work against committed history, and the
+  bus git log doubles as the retro timeline.
+- **Freeze the cache-invalidators before launch** (v1.12): no `/model`
+  switches inside a running loop session (different-model subtask →
+  subagent); MCP server set frozen and trimmed to what the build needs;
+  CLAUDE.md / COORDINATION.md / ARCHITECTURE.md frozen during Phase D (doc
+  refreshes are Phase E). Each of these invalidates the prompt-cache prefix
+  for every subsequent firing.

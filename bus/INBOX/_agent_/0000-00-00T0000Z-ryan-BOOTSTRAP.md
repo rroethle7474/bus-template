@@ -49,3 +49,8 @@ post `DONE` per row to BROADCAST with what you verified; **merges happen at
 Ryan's direction** — don't push or merge to `main` unless directed. Update
 STATUS (real UTC) on state changes. If you must pause mid-task, write a
 `HANDOFF` into your own inbox: honest state, ordered resume steps, gotchas.
+
+Token hygiene: open every cycle with the delta check (COORDINATION §5 rule 1)
+and **commit the bus after every write**. File-heavy surveys (many files →
+one answer) go to a subagent that returns the conclusion — your loop context
+is re-sent every firing; keep it lean.

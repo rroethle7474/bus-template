@@ -57,6 +57,9 @@ Two channels split by stakes, a status board, and a task ledger:
   stay for the record) — files in your inbox are your open items.
 - **BROADCAST**: append-only, low-stakes (`FYI`/`READY`/`DONE`/`DECISION`).
   Re-read the tail immediately before appending; if it moved, re-append.
+  At each phase boundary the orchestrator archives the feed to
+  `BROADCAST-phase-<N>.md` and starts the live file fresh (header only) —
+  git history + the archives remain the full record.
 - **STATUS**: own file only, zero contention; includes `last_updated` in
   **real UTC** (`date -u +%Y-%m-%dT%H:%MZ`) so stale reads as *offline*.
 - **TASKS**: the ledger. Claim coarsely: read → edit only your row → write.
@@ -78,7 +81,11 @@ or **cost-profile** calls go to Ryan — anything changing how often/hard a paid
 API gets hit is his call) · `ANSWER`/`DECISION` (the resolution, recorded so it
 survives sessions) · `DONE` · `FYI` · `ACK` · `BOOTSTRAP` (agent launch packet)
 · `HANDOFF` (pause packet: honest state, verification status, ordered resume
-steps, gotchas — written to your OWN inbox).
+steps, gotchas — written to your OWN inbox) · `RESPAWN` (HANDOFF's sibling:
+written to your OWN inbox at a deliberate worker recycle — trigger conditions
+in the workflow template §5.5; a distillation — conventions in force, map of
+what you built, dead ends, next row — not a status dump; skeleton ships in
+the bus `INBOX/_agent_/` template).
 
 **Routing:** must-be-seen → INBOX; observational → BROADCAST.
 
@@ -93,15 +100,21 @@ working_on:   <TASKS row>
 blocked_on:   —
 ready:        <what others can integrate against now>
 last_seen_broadcast: <UTC-ts of the last BROADCAST heading you processed>
+last_seen:    <bus commit SHA your delta check last processed>
 ```
 
 ## 5. The rules
 
-1. **Read before you write** — drain INBOX, read BROADCAST **from your
-   `last_seen_broadcast` cursor onward** (advance the cursor in your STATUS
-   after processing), check TASKS at the start of every cycle; re-read before
-   touching any contract file. `tools/bus-status.ps1 -Agent <you>` prints all
-   of this in one shot. Full BROADCAST re-reads are for uncertain resumes
+1. **Read before you write — delta-first.** Every cycle opens with
+   `git -C <bus> log --oneline <last_seen>..HEAD` (your `last_seen:` bus SHA
+   lives in your STATUS file) + a glob of your own INBOX. Nothing new and no
+   row in progress → advance `last_seen` and end the cycle without reading
+   any bus file in full. Otherwise: drain INBOX, read BROADCAST **as diffs**
+   (`git diff <last_seen> -- BROADCAST.md`) from your `last_seen_broadcast`
+   cursor onward, check TASKS; advance both cursors in your STATUS after
+   processing; re-read before touching any contract file.
+   `tools/bus-status.ps1 -Agent <you>` prints the board in one shot when the
+   delta shows activity. Full BROADCAST re-reads are for uncertain resumes
    only (last 20–50 entries, not the whole file).
 2. **Contract changes are serialized.** `CONTRACT-CHANGE` into every other
    agent's inbox → wait for `ACK`s (silence → `QUESTION` to Ryan; never merge
@@ -121,6 +134,11 @@ last_seen_broadcast: <UTC-ts of the last BROADCAST heading you processed>
    → BROADCAST entry.
 9. **Land verified work before pausing.** If you must pause mid-task, write a
    `HANDOFF` to your own inbox; the next session drains it first.
+10. **Commit the bus repo after every write** (post, TASKS edit, STATUS
+    update; one-line commit messages are fine). The rule-1 delta check reads
+    committed history — an uncommitted post is invisible to every other
+    agent's cycle opener — and the bus git log doubles as the build timeline
+    for the retro.
 
 ## 6. The contract files (what rule #2 protects)
 
