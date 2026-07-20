@@ -20,7 +20,9 @@ This README is only a quick reference.
 │   └─ ryan/             # QUESTIONs for Ryan land here
 ├─ TASKS.md              # the work ledger — claim your row before you build
 ├─ STATUS/<agent>.md     # your heartbeat — you write ONLY your own file
-└─ tools/bus-status.ps1  # one-shot board digest — run this at cycle start
+└─ tools/
+   ├─ bus-status.ps1     # one-shot board digest — run this at cycle start
+   └─ bus-post.ps1       # atomic post: real-UTC stamp + right file + bus commit
 ```
 
 ## The five things every agent does each cycle (COORDINATION.md §5)
@@ -62,7 +64,13 @@ your open items. (BOOTSTRAP/HANDOFF/RESPAWN packets may stay for the record.)
 - **Commit the bus repo after every write** (post, TASKS edit, STATUS update;
   one-line messages are fine) — the rule-1 delta check reads committed
   history; an uncommitted post is invisible to every other agent's cycle
-  opener.
+  opener. `tools/bus-post.ps1` makes a correct post atomic (stamps real UTC
+  itself, routes INBOX vs BROADCAST, commits) — the paved road; manual
+  posting stays legal.
+- **Codex (or any loop-less agent) never talks to the bus directly** — it
+  runs as a dispatched subprocess of a wrapper worker that does (the
+  `BOOTSTRAP-codex-wrapper` packet governs it). The wrapper owns the loop,
+  the protocol, and verification; Codex owns only the implementation labor.
 - **Deliberate recycle beats auto-compaction**: a context-heavy worker at a
   clean boundary (row verified on main, nothing in flight, real work
   remaining) writes a `RESPAWN` packet to its OWN inbox — a distillation

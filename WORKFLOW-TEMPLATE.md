@@ -260,6 +260,48 @@ Commit the bus after every write. The bus is your only channel — never wait
 for direct chat input.
 ```
 
+**Codex-wrapper variant (v1.15)** — same worker, implementation delegated to
+a Codex CLI subscription. The reliability of workers comes from the harness,
+not the model: `/loop` re-injects the full cycle checklist every firing, so
+a cheap Claude session owns the loop, the entire bus protocol, and
+verification, and shells out to `codex exec` for the labor. "Forgets to
+post" disappears by construction — the agent that posts is the one whose
+checklist is re-injected every firing. Codex runs as a subprocess inside
+the worker's worktree and never reads or writes the bus (the v1.13
+dispatch philosophy with Codex as the dispatch target). Use the
+`BOOTSTRAP-codex-wrapper` packet variant (ships next to the standard one):
+
+```
+cd <worktrees>\<proj>-<agent>
+claude --model haiku --add-dir ..\..\<proj>-bus
+/loop 10m You are the <agent> agent for <proj>, a CODEX WRAPPER: you own the
+bus protocol and verification; codex exec does the implementation. Start
+each cycle with the delta check: git -C ../../<proj>-bus log --oneline
+<last_seen>..HEAD (your last_seen: SHA is in your STATUS file) + a glob of
+your own inbox. Nothing new and no row in progress → advance last_seen and
+end the cycle WITHOUT reading any bus file in full (idle firings cost zero
+Codex tokens). Otherwise run pwsh ../../<proj>-bus/tools/bus-status.ps1
+-Agent <agent> (one digest), drain your inbox (your BOOTSTRAP packet is
+there — follow it fully on first cycle, INCLUDING its Delegation section
+and Read scope), read the new BROADCAST entries as diffs and advance
+last_seen_broadcast + last_seen in your STATUS, check TASKS.md. For your
+claimed row, follow the Delegation section: assemble the self-contained
+task packet, dispatch codex exec --full-auto (codex exec resume --last on
+continuing rows and fix rounds, 3-round cap), verify the result YOURSELF —
+one live verification before any DONE — commit to your branch, post and
+commit the bus (tools/bus-post.ps1 stamps and commits for you). Codex never
+touches the bus. The bus is your only channel — never wait for direct chat
+input.
+```
+
+Wrapper cadence & cost: cycles that dispatch Codex run long — a `codex exec`
+turn can take many minutes and the firing waits on it. That's fine (`/loop`
+queues the next firing); optionally run dynamic pacing per §5.5. The trade
+in one sentence: a small cheap-model loop overhead buys implementation
+labor billed to the Codex subscription. Pin the wrapper's model at launch
+(haiku default; sonnet if verification judgment needs to be sharper) — no
+`/model` switches mid-loop.
+
 Orchestrator (the Phase-C session, strongest model — context is already
 loaded; `/add-dir ../<proj>-bus` there if not done at C5. Or a FRESH session
 opened with `claude --add-dir ../<proj>-bus` and: *"Read
@@ -744,6 +786,32 @@ the orchestrator loop or delegate more; agent idle-stalls → packet/loop
 wording needs the never-idle rule reinforced.
 
 ## 9. Changelog
+
+- **v1.15 — 2026-07-20, Codex-wrapper worker (CODEX-WRAPPER-BRIEF.md).**
+  Lets a Codex CLI subscription do implementation work as a bus worker
+  without weakening any gate. Codex driven directly fails this workflow
+  structurally: no `/loop` (no timer, no re-injected checklist) and bus
+  discipline living in decaying conversation memory — it forgets to post.
+  The fix is a harness, not a prompt: a cheap Claude worker session (haiku
+  default, pinned) owns the loop, the entire bus protocol, and
+  verification, and shells out to `codex exec --full-auto` (continuing
+  rows/fix rounds via `codex exec resume --last`) inside its own worktree —
+  the v1.13 dispatch philosophy with Codex as the target. Deliverables:
+  `BOOTSTRAP-codex-wrapper` packet variant (standard skeleton + a
+  Delegation section: self-contained task packets with contract EXCERPTS
+  not pointers, 3-round fix-loop cap then QUESTION/BLOCKED, wrapper does
+  all recording as committer of record); §5 wrapper launch card + cadence
+  note (Codex turns run long — `/loop` queues the next firing);
+  `bus/tools/bus-post.ps1` (one-command post: stamps real UTC itself,
+  routes INBOX vs BROADCAST with a must-be-seen guard, commits the bus —
+  mechanizes the v1.12 commit-after-every-write rule; manual posting stays
+  legal); tool-neutral `repo/AGENTS.md` as the canonical all-harness
+  bootstrap (read order, house invariants, frozen-contract list — Codex
+  reads it natively, CLAUDE.md slimmed to a pointer + Claude-specific
+  notes, resolving the open PotentialChanges question). Gates unmoved:
+  one-live-verification runs ON Codex's output by the wrapper; contract
+  files are excluded from Codex's writable scope; Codex never touches the
+  bus.
 
 - **v1.14 — 2026-07-20, session-zero starter prompts + launch-card access
   flags.** New `STARTER-PROMPTS.md` in the kit root: copy-paste kickoff

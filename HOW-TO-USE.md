@@ -23,12 +23,13 @@ bus-template/
 │  ├─ RUNBOOK.md      # orchestrator build-packet skeleton (filled at C6)
 │  ├─ TASKS.md        # ledger skeleton
 │  ├─ INBOX/ryan/     # QUESTIONs for you land here
-│  ├─ INBOX/_agent_/  # duplicate + rename per agent; contains a BOOTSTRAP template
+│  ├─ INBOX/_agent_/  # duplicate + rename per agent; BOOTSTRAP + codex-wrapper + RESPAWN templates
 │  ├─ STATUS/_agent_.md
-│  └─ tools/bus-status.ps1  # one-shot board digest (agents run it every cycle)
+│  └─ tools/          # bus-status.ps1 (board digest, every cycle) + bus-post.ps1 (atomic post+commit)
 └─ repo/              # → files that go INSIDE the new product repo
+   ├─ AGENTS.md       # canonical all-harness bootstrap (Claude routes here; Codex reads natively)
    ├─ COORDINATION.md # the full protocol (generic; fill the contract-file list)
-   ├─ CLAUDE.md       # agent bootstrap skeleton
+   ├─ CLAUDE.md       # Claude-specific pointer to AGENTS.md
    └─ agents/         # upfront-phase subagent cards → copy to .claude/agents/
 ```
 
@@ -38,11 +39,13 @@ bus-template/
    (data model, API contract, decision points), scaffold, and **freeze the
    cross-language contract on `main`** (schema of record + generated types +
    stubbed endpoints). Parallelism only works against a frozen contract.
-2. **Drop in the repo files.** Copy `repo/COORDINATION.md` + `repo/CLAUDE.md`
-   into the repo root; replace every `<proj>`/`<...>` placeholder; fill the
-   contract-file list in COORDINATION §6. Also copy `repo/agents/` → the
-   product repo's `.claude/agents/` (the upfront-phase subagent cards —
-   cheap-model tiers pinned in frontmatter; see `repo/agents/README.md`).
+2. **Drop in the repo files.** Copy `repo/AGENTS.md` + `repo/COORDINATION.md`
+   + `repo/CLAUDE.md` into the repo root; replace every `<proj>`/`<...>`
+   placeholder; fill the contract-file list in COORDINATION §6 and the
+   frozen-contract list in AGENTS.md (the canonical all-harness bootstrap —
+   CLAUDE.md is just its Claude-specific pointer). Also copy `repo/agents/`
+   → the product repo's `.claude/agents/` (the upfront-phase subagent cards
+   — cheap-model tiers pinned in frontmatter; see `repo/agents/README.md`).
    Commit to `main`.
 3. **Copy the bus.** `bus/` → `source/<proj>-bus/`. Rename `INBOX/_agent_/`
    (one dir per agent) and `STATUS/_agent_.md` (one file per agent). Keep
@@ -55,7 +58,11 @@ bus-template/
    identity, worktree, owned paths, its TASKS rows, environment facts, workflow,
    and the **Read scope** (the exact ARCHITECTURE sections + pinned DEV-NOTES
    facts those rows need, plus the do-not-load list) — this is each worker's
-   context budget; tailor it per agent.
+   context budget; tailor it per agent. A track whose implementation you want
+   billed to a Codex subscription uses the **`BOOTSTRAP-codex-wrapper`
+   variant** (also provided): a cheap, pinned-model Claude wrapper owns the
+   loop, the bus protocol, and verification, and dispatches `codex exec` for
+   the labor (WORKFLOW-TEMPLATE §5 wrapper card).
 5b. **Write the runbook** (`RUNBOOK.md`, skeleton provided) as Phase C's last
    act — board state, pre-staged wave plan, ordered resume steps. It's the
    standing resume packet for handoffs AND the bootstrap for a fresh
@@ -110,7 +117,11 @@ bus-template/
 - **Commit the bus after every post** (v1.12; BROADCAST append, TASKS edit,
   STATUS update — one-line messages are fine). Delta reads
   (`git log <last_seen>..HEAD`) only work against committed history, and the
-  bus git log doubles as the retro timeline.
+  bus git log doubles as the retro timeline. `tools/bus-post.ps1` makes a
+  correct post atomic (real-UTC stamp + right file + commit in one command).
+- **Codex (or any loop-less agent) never talks to the bus directly** (v1.15)
+  — it runs as a dispatched subprocess of a worker that does. The wrapper
+  owns loop, protocol, and verification; Codex owns only the labor.
 - **Planning sessions dispatch read-once bulk** (v1.13: probes, code
   surveys, captures, boot logs) to cheap-model subagents; they read
   conclusions, not payloads. Exception: C1 reconciliation is always raw.
